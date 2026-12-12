@@ -47,15 +47,9 @@ export const authViews = {
   verify: {
     title: "Check your email",
     async render({ paths, param }) {
-      const [returnTo, token, email] = await Promise.all([param("returnTo"), param("token"), param("email")]);
+      const returnTo = await param("returnTo");
       await redirectIfSignedIn(paths, returnTo);
-      return (
-        <AuthVerifyEmailCodePage
-          paths={paths}
-          {...(returnTo ? { returnTo } : {})}
-          {...(token ? { verification: { token, ...(email ? { email } : {}) } } : {})}
-        />
-      );
+      return <AuthVerifyEmailCodePage paths={paths} {...(returnTo ? { returnTo } : {})} />;
     },
   },
   forgotPassword: {
@@ -65,8 +59,8 @@ export const authViews = {
   resetPassword: {
     title: "Reset password",
     async render({ paths, param }) {
-      const [email, token] = await Promise.all([param("email"), param("token")]);
-      return <AuthResetPasswordPage loginPath={paths.login} {...(email ? { initialEmail: email } : {})} {...(token ? { token } : {})} />;
+      const [uid, token] = await Promise.all([param("uid"), param("token")]);
+      return <AuthResetPasswordPage loginPath={paths.login} {...(uid ? { uid } : {})} {...(token ? { token } : {})} />;
     },
   },
 } satisfies Partial<PageViews>;

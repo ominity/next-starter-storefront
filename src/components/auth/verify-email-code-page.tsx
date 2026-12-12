@@ -4,7 +4,7 @@ import { readEmailCodeLink, safeReturnTo, useAuth, useResendCountdown } from "@o
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,8 +21,6 @@ import { InputMfaCode } from "./input-mfa-code";
 export interface AuthVerifyEmailCodePageProps {
   readonly paths: { readonly login: string; readonly account: string; readonly mfa: string };
   readonly returnTo?: string;
-  /** From a sign-up verification link (`?token=&email=`): the page confirms the address with it. */
-  readonly verification?: { readonly token: string; readonly email?: string | undefined } | undefined;
 }
 
 interface Initial {
@@ -48,7 +46,8 @@ function readInitial(verificationEmail: string | null): Initial {
 }
 
 /**
- * Step two of a passwordless sign-in or a sign-up: the 6-digit code Ominity emailed. Opened from the email's link the
+ * Step two of a passwordless sign-in or a sign-up: the 6-digit code Ominity emailed (for a sign-up it also confirms the
+ * address). Opened from the email's link the
  * code is filled in and the user confirms it; the link itself never signs anyone in, because mail scanners open links.
  */
 export function AuthVerifyEmailCodePage(props: AuthVerifyEmailCodePageProps) {
@@ -60,47 +59,7 @@ export function AuthVerifyEmailCodePage(props: AuthVerifyEmailCodePageProps) {
     return <Card><CardContent className="pt-6 text-sm text-muted-foreground">Loading…</CardContent></Card>;
   }
 
-  if (props.verification) return <ConfirmVerification {...props} verification={props.verification} />;
-
   return <VerifyForm {...props} initial={readInitial(auth.verification?.email ?? null)} />;
-}
-
-/** Opened from a sign-up verification link: confirms the address once, then signs in (or asks for MFA). */
-function ConfirmVerification({ paths, returnTo, verification }: AuthVerifyEmailCodePageProps & {
-  readonly verification: NonNullable<AuthVerifyEmailCodePageProps["verification"]>;
-}) {
-  const router = useRouter();
-  const auth = useAuth();
-  const [message, setMessage] = useState<string | null>(null);
-  const started = useRef(false);
-
-  useEffect(() => {
-    if (started.current) return;
-    started.current = true;
-    const target = safeReturnTo(returnTo, paths.account);
-    auth.confirmEmailVerification(verification)
-      .then((state) => {
-        clearPendingEmailCode();
-        router.replace((state.status === "mfa_required"
-          ? `${paths.mfa}?returnTo=${encodeURIComponent(target)}`
-          : state.status === "authenticated" ? target : paths.login) as Route);
-      })
-      .catch((error: unknown) => setMessage(authErrorMessage(error, "This link has expired or was already used.")));
-  }, [auth, paths, returnTo, router, verification]);
-
-  return (
-    <Card className="mx-auto max-w-lg">
-      <CardHeader>
-        <CardTitle className="text-2xl">Confirming your email</CardTitle>
-        <CardDescription>{message ?? "One moment…"}</CardDescription>
-      </CardHeader>
-      {message && (
-        <CardContent>
-          <Link href={paths.login as Route} className="text-sm font-medium text-primary hover:underline">Go to login</Link>
-        </CardContent>
-      )}
-    </Card>
-  );
 }
 
 function VerifyForm({ paths, returnTo, initial }: AuthVerifyEmailCodePageProps & { readonly initial: Initial }) {

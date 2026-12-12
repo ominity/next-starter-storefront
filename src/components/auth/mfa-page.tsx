@@ -41,7 +41,10 @@ export interface AuthMfaPageProps {
 export function AuthMfaPage({ paths, returnTo }: AuthMfaPageProps) {
   const router = useRouter();
   const auth = useAuth();
-  const methods = [...auth.mfaMethods.filter((method) => method !== "recovery_code" && method !== RECOVERY), RECOVERY];
+  const options = auth.mfaMethods.filter((option) => option.method !== "recovery_code" && option.method !== RECOVERY);
+  const methods = [...options.map((option) => option.method), RECOVERY];
+  /** Where a code goes (`•••• 56`), for `sms` and `email`. */
+  const hints: Readonly<Record<string, string | null>> = Object.fromEntries(options.map((option) => [option.method, option.hint]));
   const [selected, setSelected] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [message, setMessage] = useState<string | null>(null);
@@ -113,7 +116,10 @@ export function AuthMfaPage({ paths, returnTo }: AuthMfaPageProps) {
             </Button>
           ))}
         </div>
-        <p className="text-sm text-muted-foreground">{HINTS[method] ?? "Enter the code."}</p>
+        <p className="text-sm text-muted-foreground">
+          {HINTS[method] ?? "Enter the code."}
+          {hints[method] ? ` (${hints[method]})` : ""}
+        </p>
 
         {method === RECOVERY
           ? <InputRecoveryCode value={code} onChange={(next) => setCode(recoveryCode(next))} disabled={auth.pending} />

@@ -8,18 +8,17 @@ import type { Route } from "next";
 import { InputPassword } from "./input-password";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 
 export interface AuthResetPasswordPageProps {
   readonly loginPath: string;
-  readonly initialEmail?: string;
+  /** From the reset link (`?token=&uid=`). */
+  readonly uid?: string;
   readonly token?: string;
 }
 
+/** The page of the password reset link: sets the new password, which signs the account out everywhere. */
 export function AuthResetPasswordPage(props: AuthResetPasswordPageProps) {
   const auth = useAuth();
-  const [email, setEmail] = useState(props.initialEmail ?? "");
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -28,14 +27,18 @@ export function AuthResetPasswordPage(props: AuthResetPasswordPageProps) {
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!props.token || !email.includes("@") || password.length < 6 || password !== confirmation) {
-      setMessage("Enter the reset email, a matching password of at least 6 characters, and a valid token link.");
+    if (!props.token || !props.uid) {
+      setMessage("This reset link is incomplete. Ask for a new one.");
+      return;
+    }
+    if (password.length < 8 || password !== confirmation) {
+      setMessage("Enter a matching password of at least 8 characters.");
       return;
     }
     setSubmitting(true);
     setMessage(null);
     try {
-      await auth.resetPassword({ email: email.trim().toLowerCase(), token: props.token, password });
+      await auth.resetPassword({ token: props.token, uid: props.uid, password });
       setCompleted(true);
       setMessage("Password updated. You can sign in now.");
     } catch (error) {
@@ -54,10 +57,6 @@ export function AuthResetPasswordPage(props: AuthResetPasswordPageProps) {
       <CardContent className="space-y-4">
         {!completed && (
           <form className="space-y-4" onSubmit={(event) => { void submit(event); }}>
-            <div className="space-y-2">
-              <Label htmlFor="reset-password-email">Email</Label>
-              <Input id="reset-password-email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} disabled={submitting} />
-            </div>
             <InputPassword value={password} onChange={setPassword} label="New password" autoComplete="new-password" disabled={submitting} />
             <InputPassword value={confirmation} onChange={setConfirmation} label="Confirm password" autoComplete="new-password" disabled={submitting} />
             <Button type="submit" disabled={submitting}>{submitting ? "Updating…" : "Update password"}</Button>

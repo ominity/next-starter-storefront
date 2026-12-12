@@ -14,9 +14,9 @@ Paths come from `src/locales/routes/{lang}.json` and follow the locale strategy:
 | `login` | `auth/login` | `AuthLoginPage`: password, a code by email, passkeys, social providers (`social-login-options.tsx`) and a link to the hosted sign-in page |
 | `register` | `auth/register` | `AuthRegisterPage`: a password (with a strength bar) or a code by email |
 | `mfa` | `auth/mfa` | `AuthMfaPage`: the second step of a sign-in |
-| `verify` | `auth/verify` | `AuthVerifyEmailCodePage`: the 6-digit code from a sign-in email, or a sign-up verification link (`?token=&email=`) |
+| `verify` | `auth/verify` | `AuthVerifyEmailCodePage`: the 6-digit code from a sign-in or sign-up email |
 | `forgotPassword` | `auth/forgot-password` | `AuthForgotPasswordPage` |
-| `resetPassword` | `auth/reset-password` | `AuthResetPasswordPage` (reads `email` and `token` from the link) |
+| `resetPassword` | `auth/reset-password` | `AuthResetPasswordPage` (reads `token` and `uid` from the link) |
 | `account` | `account` | `AuthAccountPage`: customer account dashboard and `AccountSecurity` |
 
 Login, register, MFA, the code page, the cart and invitations pass `returnTo` along, so a shopper lands back where they started. Every
@@ -66,9 +66,10 @@ signed out. "Cancel and sign out" calls `auth.signOut()`.
 signup code for a new one (entering it creates the account, with empty names to fill in on the account page). The
 email and when a new code may be sent wait in sessionStorage (`src/components/auth/email-code.ts`), never in the URL.
 
-A password sign-up (`auth.register({ …, redirectUrl })`) answers `verification_required` when the channel wants the
-email confirmed first. The verification email links to the `verify` page with `?token=&email=`; that page confirms it
-with `auth.confirmEmailVerification(...)` and signs the user in.
+A password sign-up (`auth.register({ …, redirectUrl })`) signs in straight away when the channel needs no
+verification; otherwise it answers `verification_required`. The verification email holds a code and a link to the
+`verify` page with the code in the fragment, like a sign-in code: entering it confirms the address and signs the user
+in. An address that already had an account gets a sign-in code instead, and the page looks the same.
 
 `AuthVerifyEmailCodePage` signs in with `auth.verifyEmailCode({ email, code })`. The email's link points to the
 `redirectUrl` the page sent (the `verify` page) with `#email=…&code=…`; the page reads that with `readEmailCodeLink()` and fills the code in, but the user
@@ -95,13 +96,14 @@ too) among the channel's domains (Settings → Channels → Domains); otherwise 
 ## Password reset
 
 `AuthForgotPasswordPage` calls `auth.requestPasswordReset({ email, redirectUrl })` with the localized reset page as
-`redirectUrl`; `AuthResetPasswordPage` completes it with `auth.resetPassword({ email, token, password })`.
+`redirectUrl`; the email links there with `?token=&uid=`, and `AuthResetPasswordPage` completes it with
+`auth.resetPassword({ token, uid, password })`.
 
 ## Social and hosted sign-in
 
 The login view loads the enabled providers on the server (`getSocialProviders` in `src/lib/ominity/auth.ts`, on
 `listOminitySocialProviders`, cached for five minutes) and `SocialLoginOptions` links each to
-`auth.socialSignInUrl(provider.id)`. "Prefer Ominity's sign-in page?" links to `auth.hostedSignInUrl(returnTo)`: the
+`auth.socialSignInUrl(provider.provider)` (the provider key, `google`). "Prefer Ominity's sign-in page?" links to `auth.hostedSignInUrl(returnTo)`: the
 channel's own sign-in page, with OAuth and PKCE. Both come back to `/api/auth/*`, which exchanges the code on the
 server, creates the session and redirects to `returnTo` (or the account page), to the MFA page, or to the login page
 with `?authError=<code>`, which the page shows. Provider identities must already be linked to an Ominity user;

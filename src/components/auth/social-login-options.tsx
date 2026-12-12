@@ -28,10 +28,10 @@ export function SocialLoginOptions({ providers, leading }: {
         {providers.map((provider) => (
           <a
             key={provider.id}
-            href={auth.socialSignInUrl(provider.id)}
+            href={auth.socialSignInUrl(provider.provider)}
             className="inline-flex h-9 items-center justify-center rounded-md border bg-background px-4 text-sm font-medium transition hover:bg-accent"
           >
-            {provider.name || provider.id}
+            {provider.name || provider.provider}
           </a>
         ))}
       </div>

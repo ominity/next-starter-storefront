@@ -64,7 +64,7 @@ export function AuthRegisterPage(props: AuthRegisterPageProps) {
         ...(lastName.trim().length > 0 ? { lastName: lastName.trim() } : {}),
         email: normalizeEmail(email),
         password,
-        // The verification email links here with `?token=&email=`.
+        // The verification email holds a code, and a link here carrying it (`#email=&code=`).
         redirectUrl: new URL(props.paths.verify, window.location.origin).toString(),
       });
 
