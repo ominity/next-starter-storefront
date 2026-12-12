@@ -41,7 +41,7 @@ export interface AuthMfaPageProps {
 export function AuthMfaPage({ paths, returnTo }: AuthMfaPageProps) {
   const router = useRouter();
   const auth = useAuth();
-  const methods = [...auth.mfaMethods.map((method) => method.method), RECOVERY];
+  const methods = [...auth.mfaMethods.filter((method) => method !== "recovery_code" && method !== RECOVERY), RECOVERY];
   const [selected, setSelected] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [message, setMessage] = useState<string | null>(null);

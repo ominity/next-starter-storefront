@@ -14,7 +14,7 @@ export const authViews = {
   login: {
     title: "Login",
     async render({ paths, param }) {
-      const [returnTo, socialError] = await Promise.all([param("returnTo"), param("socialError")]);
+      const [returnTo, authError] = await Promise.all([param("returnTo"), param("authError")]);
       await redirectIfSignedIn(paths, returnTo);
       const socialProviders = await getSocialProviders();
       return (
@@ -22,16 +22,17 @@ export const authViews = {
           paths={paths}
           socialProviders={socialProviders}
           {...(returnTo ? { returnTo } : {})}
-          {...(socialError ? { socialError } : {})}
+          {...(authError ? { authError } : {})}
         />
       );
     },
   },
   register: {
     title: "Create account",
-    async render({ paths }) {
-      await redirectIfSignedIn(paths, undefined);
-      return <AuthRegisterPage paths={paths} />;
+    async render({ paths, param }) {
+      const returnTo = await param("returnTo");
+      await redirectIfSignedIn(paths, returnTo);
+      return <AuthRegisterPage paths={paths} {...(returnTo ? { returnTo } : {})} />;
     },
   },
   mfa: {
@@ -46,9 +47,15 @@ export const authViews = {
   verify: {
     title: "Check your email",
     async render({ paths, param }) {
-      const returnTo = await param("returnTo");
+      const [returnTo, token, email] = await Promise.all([param("returnTo"), param("token"), param("email")]);
       await redirectIfSignedIn(paths, returnTo);
-      return <AuthVerifyEmailCodePage paths={paths} {...(returnTo ? { returnTo } : {})} />;
+      return (
+        <AuthVerifyEmailCodePage
+          paths={paths}
+          {...(returnTo ? { returnTo } : {})}
+          {...(token ? { verification: { token, ...(email ? { email } : {}) } } : {})}
+        />
+      );
     },
   },
   forgotPassword: {

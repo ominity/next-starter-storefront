@@ -31,7 +31,7 @@ export function SocialLoginOptions({ providers, leading }: {
             href={auth.socialSignInUrl(provider.id)}
             className="inline-flex h-9 items-center justify-center rounded-md border bg-background px-4 text-sm font-medium transition hover:bg-accent"
           >
-            {provider.name || provider.provider}
+            {provider.name || provider.id}
           </a>
         ))}
       </div>

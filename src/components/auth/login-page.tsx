@@ -31,7 +31,8 @@ export interface AuthLoginPageProps {
     readonly forgotPassword: string;
   };
   readonly returnTo?: string;
-  readonly socialError?: string;
+  /** The code a failed hosted or social sign-in came back with (`?authError=`). */
+  readonly authError?: string;
   /** Loaded on the server (`getSocialProviders`) so they render with the page. */
   readonly socialProviders: ReadonlyArray<OminitySocialProvider>;
 }
@@ -130,7 +131,8 @@ export function AuthLoginPage(props: AuthLoginPageProps) {
     if (!isEmail(email)) return setMessage("Enter your email address first.");
     void run("code", async () => {
       const normalized = normalizeEmail(email);
-      const sent = await auth.sendEmailCode(normalized);
+      // The email's link opens the verify page with the code filled in (in the fragment).
+      const sent = await auth.sendEmailCode(normalized, { redirectUrl: new URL(props.paths.verify, window.location.origin).toString() });
       rememberPendingEmailCode({ email: normalized, resendAvailableAt: sent.resendAvailableAt, returnTo: target });
       router.push(props.paths.verify as Route);
     }, "We couldn't send a code.");
@@ -171,9 +173,9 @@ export function AuthLoginPage(props: AuthLoginPageProps) {
             </Button>
           </div>
         </form>
-        {props.socialError && (
+        {props.authError && (
           <p className="text-sm text-destructive">
-            Social sign-in could not be completed ({props.socialError.replaceAll("_", " ").toLowerCase()}).
+            Sign-in could not be completed ({props.authError.replaceAll("_", " ").toLowerCase()}).
           </p>
         )}
         {message && <p className="text-sm text-muted-foreground" role="status">{message}</p>}
@@ -188,6 +190,11 @@ export function AuthLoginPage(props: AuthLoginPageProps) {
             </Button>
           )}
         />
+        <p className="text-sm text-muted-foreground">
+          {/* The channel's own sign-in page (OAuth with PKCE): every method Ominity offers, without building the forms. */}
+          Prefer Ominity&apos;s sign-in page?{" "}
+          <a href={auth.hostedSignInUrl(target)} className="font-medium text-primary hover:underline">Continue there</a>
+        </p>
         <p className="text-sm text-muted-foreground">
           No account yet?{" "}
           <Link href={props.paths.register as Route} className="font-medium text-primary hover:underline">

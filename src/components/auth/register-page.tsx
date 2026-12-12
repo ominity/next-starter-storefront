@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 
-import { useAuth } from "@ominity/next/react";
+import { safeReturnTo, useAuth } from "@ominity/next/react";
 import { authErrorMessage, isEmail, normalizeEmail, rememberPendingEmailCode } from "./email-code";
 import { resolvePasswordStrength } from "./password-strength";
 import { InputPassword } from "./input-password";
@@ -21,11 +21,14 @@ export interface AuthRegisterPageProps {
     readonly account: string;
     readonly verify: string;
   };
+  /** Where to go after signing up (a safe path), else the account page. */
+  readonly returnTo?: string;
 }
 
 export function AuthRegisterPage(props: AuthRegisterPageProps) {
   const router = useRouter();
   const auth = useAuth();
+  const target = safeReturnTo(props.returnTo, props.paths.account);
 
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -61,15 +64,17 @@ export function AuthRegisterPage(props: AuthRegisterPageProps) {
         ...(lastName.trim().length > 0 ? { lastName: lastName.trim() } : {}),
         email: normalizeEmail(email),
         password,
+        // The verification email links here with `?token=&email=`.
+        redirectUrl: new URL(props.paths.verify, window.location.origin).toString(),
       });
 
       if (result.status === "verification_required") {
         // Ominity emailed a code; the account can sign in once the email is confirmed.
-        rememberPendingEmailCode({ email: result.email, resendAvailableAt: result.resendAvailableAt, returnTo: props.paths.account });
+        rememberPendingEmailCode({ email: result.email, resendAvailableAt: result.resendAvailableAt, returnTo: target });
         router.push(props.paths.verify as Route);
         return;
       }
-      router.replace((result.status === "authenticated" ? props.paths.account : props.paths.login) as Route);
+      router.replace((result.status === "authenticated" ? target : props.paths.login) as Route);
     } catch (error) {
       setMessage(authErrorMessage(error, "Could not register."));
     } finally {
@@ -88,8 +93,8 @@ export function AuthRegisterPage(props: AuthRegisterPageProps) {
     setMessage(null);
     try {
       const normalized = normalizeEmail(email);
-      const sent = await auth.sendEmailCode(normalized);
-      rememberPendingEmailCode({ email: normalized, resendAvailableAt: sent.resendAvailableAt, returnTo: props.paths.account });
+      const sent = await auth.sendEmailCode(normalized, { redirectUrl: new URL(props.paths.verify, window.location.origin).toString() });
+      rememberPendingEmailCode({ email: normalized, resendAvailableAt: sent.resendAvailableAt, returnTo: target });
       router.push(props.paths.verify as Route);
     } catch (error) {
       setMessage(authErrorMessage(error, "We couldn't send a code."));
