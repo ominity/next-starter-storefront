@@ -1,33 +1,27 @@
 import "server-only";
 
-import { Ominity } from "@ominity/api-typescript";
+import type { ChannelClient } from "@ominity/api-typescript/channel";
 import { normalizeLocaleCode, parseLocaleCode } from "@ominity/next/cms";
+import { createOminityServerClient } from "@ominity/next/sdk/server";
 
-import { config } from "./config";
+import { config, ominityConfig } from "./config";
 import { getDevToolHttpClient } from "./site";
 
-const instances = new Map<string, Ominity>();
-
 /**
- * The Ominity SDK for server components, authenticated with the API key. Pass the page's locale to get translated
- * content. Client components use `useOminitySdk()` from `@ominity/next/sdk/react` instead.
+ * The Channel API for server components: the secret key when `OMINITY_SECRET_KEY` is set, else the publishable key.
+ * Pass the page's locale to get translated content. Client components use `useOminityPublicSdk()` (or
+ * `useOminitySdk()` for the signed-in user) from `@ominity/next/react`.
  *
  * ```ts
  * const products = await ominity(locale).commerce.products.list({ include: "offers", limit: 24 });
  * ```
  */
-export function ominity(locale?: string): Ominity {
+export function ominity(locale?: string): ChannelClient {
   const language = locale ? parseLocaleCode(normalizeLocaleCode(locale)).language : "";
-  let sdk = instances.get(language);
-  if (!sdk) {
-    const httpClient = config.devTool ? getDevToolHttpClient("sdk") : undefined;
-    sdk = new Ominity({
-      serverURL: config.apiUrl,
-      ...(config.apiKey ? { security: { apiKey: config.apiKey } } : {}),
-      ...(language ? { language } : {}),
-      ...(httpClient ? { httpClient } : {}),
-    });
-    instances.set(language, sdk);
-  }
-  return sdk;
+  const httpClient = config.devTool ? getDevToolHttpClient("sdk") : undefined;
+  return createOminityServerClient({
+    config: ominityConfig,
+    ...(language ? { language } : {}),
+    ...(httpClient ? { httpClient } : {}),
+  });
 }

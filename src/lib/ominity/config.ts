@@ -4,6 +4,7 @@ import type {
   StringLinkStrategy,
 } from "@ominity/next/cms";
 import type { HomeLocaleRedirectMode } from "@ominity/next/next";
+import type { OminityConfig } from "@ominity/next";
 
 const env = process.env;
 
@@ -26,12 +27,16 @@ const nodeEnv = env.NODE_ENV ?? "development";
 export const config = {
   nodeEnv,
   siteUrl: env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
-  apiUrl: text(env.OMINITY_API_URL) ?? "https://demo.ominity.com/api",
-  apiKey: text(env.OMINITY_API_KEY),
-  authClientId: text(env.OMINITY_AUTH_CLIENT_ID),
-  authClientSecret: text(env.OMINITY_AUTH_CLIENT_SECRET),
-  authScope: text(env.OMINITY_AUTH_SCOPE),
-  authSessionSecret: text(env.OMINITY_AUTH_SESSION_SECRET),
+  /** The Ominity installation (`https://shop.example.test`). */
+  url: (text(env.OMINITY_URL) ?? text(env.NEXT_PUBLIC_OMINITY_URL) ?? "https://demo.ominity.com").replace(/\/+$/, ""),
+  /** The channel's publishable key (`pk_…`): public, also used by the browser. */
+  publishableKey: text(env.OMINITY_PUBLISHABLE_KEY) ?? text(env.NEXT_PUBLIC_OMINITY_PUBLISHABLE_KEY),
+  /** The channel's secret key (`sk_…`), optional: server-side reads only. */
+  secretKey: text(env.OMINITY_SECRET_KEY),
+  /** The channel's storefront OAuth client (public, no secret). */
+  storefrontClientId: text(env.OMINITY_STOREFRONT_CLIENT_ID),
+  /** Encrypts the session cookie; at least 32 characters. */
+  sessionSecret: text(env.OMINITY_SESSION_SECRET),
   localeSegmentStrategy: oneOf<CmsLocaleSegmentStrategy>(
     env.OMINITY_LOCALE_SEGMENT_STRATEGY,
     ["none", "language", "country-language"],
@@ -56,11 +61,26 @@ export const config = {
   homeLocaleRedirectSkipBots: flag(env.OMINITY_HOME_LOCALE_REDIRECT_SKIP_BOTS, true),
   trailingSlash: flag(env.OMINITY_TRAILING_SLASH, false),
   basePath: env.OMINITY_BASE_PATH ?? "",
-  draftToken: text(env.OMINITY_DRAFT_TOKEN),
+  /** Shows checkout to visitors who are not signed in. The channel's own settings still decide in Ominity. */
   checkoutAllowGuest: flag(env.OMINITY_CHECKOUT_ALLOW_GUEST, true),
   trackingEnabled: flag(env.OMINITY_TRACKING_ENABLED, false),
-  formsValidateFormId: flag(env.OMINITY_FORMS_VALIDATE_FORM_ID, true),
   strictMissingComponents: flag(env.OMINITY_STRICT_COMPONENTS, true),
   debugLogs: flag(env.OMINITY_DEBUG_LOGS, false),
   devTool: flag(env.OMINITY_DEV_TOOL, nodeEnv !== "production"),
 } as const;
+
+/**
+ * The settings `@ominity/next` uses on the server (route handlers, site support, server clients). Without a
+ * publishable key the starter still builds; every Ominity call then fails until `OMINITY_PUBLISHABLE_KEY` is set (the
+ * Dev Tool lists what is missing).
+ */
+export const ominityConfig: OminityConfig = {
+  url: config.url,
+  publishableKey: config.publishableKey ?? "pk_not_configured",
+  ...(config.secretKey ? { secretKey: config.secretKey } : {}),
+  ...(config.storefrontClientId ? { storefrontClientId: config.storefrontClientId } : {}),
+  ...(config.sessionSecret ? { sessionSecret: config.sessionSecret } : {}),
+};
+
+/** What the browser gets: the installation and the publishable key, both public. */
+export const ominityPublicConfig = { url: ominityConfig.url, publishableKey: ominityConfig.publishableKey } as const;

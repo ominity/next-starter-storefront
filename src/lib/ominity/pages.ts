@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { Category, Product } from "@ominity/api-typescript/models";
+import type { Category, Product } from "@ominity/api-typescript/channel";
 import {
   matchLocaleFromSegments,
   normalizeLocaleCode,
@@ -14,7 +14,7 @@ import { cache } from "react";
 import { config } from "./config";
 import { matchRoute, routePath, type RouteName } from "./routes";
 import { ominity } from "./sdk";
-import { cmsLinkResolver, getCmsClient, getCmsRoutes, getRouting } from "./site";
+import { cmsLinkResolver, getCmsClient, getCmsRoutes, getRouting, routeFor } from "./site";
 
 interface ResolvedBase {
   readonly locale: string;
@@ -70,11 +70,6 @@ function localize(
     alternates,
     redirect: config.canonicalRedirectPolicy === "if-not-canonical" && !samePath(canonicalPath, incoming),
   };
-}
-
-/** The route for a language, or the first one when the item has none for it (like `linkTo`). */
-function routeFor<T>(routes: Readonly<Record<string, T>>, lang: string): T | undefined {
-  return routes[lang] ?? Object.values(routes)[0];
 }
 
 function slugSegments(slug: unknown): string[] {
@@ -136,7 +131,7 @@ export const resolvePage = cache(async (path: string, preview: boolean): Promise
     if (!product) return null;
     const base = localize("product", routing, incoming, locale, (lang) => {
       const route = routeFor(product.routes, lang);
-      return route ? { sku: product.sku, slug: String(route.parameters.slug ?? "") } : null;
+      return route && product.sku ? { sku: product.sku, slug: String(route.parameters.slug ?? "") } : null;
     });
     return base && { ...base, kind: "product", product };
   }

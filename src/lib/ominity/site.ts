@@ -5,9 +5,10 @@ import {
   type CmsRouteLinkResolver,
   type CmsRouteObject,
 } from "@ominity/next/cms";
+import type { RouteRef } from "@ominity/api-typescript/channel";
 import { createOminitySiteSupport } from "@ominity/next/next";
 
-import { config } from "./config";
+import { config, ominityConfig } from "./config";
 import { routePath, type RouteName } from "./routes";
 
 /** Product and category links follow the starter's localized templates; the link resolver adds the locale prefix. */
@@ -24,8 +25,9 @@ function templateResolver(name: RouteName): CmsRouteLinkResolver {
 
 const site = createOminitySiteSupport({
   getConfig: () => ({
-    apiUrl: config.apiUrl,
-    ...(config.apiKey ? { apiKey: config.apiKey } : {}),
+    url: ominityConfig.url,
+    publishableKey: ominityConfig.publishableKey,
+    ...(ominityConfig.secretKey ? { secretKey: ominityConfig.secretKey } : {}),
     debugLogs: config.debugLogs,
     devTool: config.devTool,
     localeSegmentStrategy: config.localeSegmentStrategy,
@@ -53,10 +55,15 @@ export const getDevToolHttpClient = site.getDevToolHttpClient;
 export const resolveRequestSdkLanguage = site.resolveRequestSdkLanguage;
 export const resolveRequestCountry = site.resolveRequestCountry;
 
-/** The localized URL of anything with SDK `routes`, such as a `Product` or `Category`; null when it has no route. */
-export function linkTo(entity: { readonly routes: Readonly<Record<string, unknown>> }, locale: string): string | null {
+/** The route of an entity for a language (its `routes` list), or the first one when it has none for it. */
+export function routeFor<T extends { readonly locale: string }>(routes: ReadonlyArray<T> | undefined, locale: string): T | undefined {
   const language = parseLocaleCode(normalizeLocaleCode(locale)).language;
-  const route = entity.routes[language] ?? Object.values(entity.routes)[0];
+  return routes?.find((route) => parseLocaleCode(normalizeLocaleCode(route.locale)).language === language) ?? routes?.[0];
+}
+
+/** The localized URL of anything with SDK `routes`, such as a `Product` or `Category`; null when it has no route. */
+export function linkTo(entity: { readonly routes?: ReadonlyArray<RouteRef> | undefined }, locale: string): string | null {
+  const route = routeFor(entity.routes, locale);
   try {
     return route ? cmsLinkResolver.resolve(route as CmsRouteObject, { locale }).href : null;
   } catch {

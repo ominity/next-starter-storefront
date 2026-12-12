@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
 import { Providers } from "@/components/providers";
-import { config } from "@/lib/ominity/config";
+import { config, ominityPublicConfig } from "@/lib/ominity/config";
 import { getDevToolChannelInfo } from "@/lib/ominity/site";
 
 import "./globals.css";
@@ -24,7 +24,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const devToolSnapshot = createOminityDevToolSnapshot({
     appName: "Ominity Next Starter",
     environment: config.nodeEnv,
-    apiUrl: config.apiUrl,
+    apiUrl: `${config.url}/api/channel/v1`,
     debugLogs: config.debugLogs,
     enabled: config.devTool,
     localeSegmentStrategy: config.localeSegmentStrategy,
@@ -33,10 +33,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     canonicalRedirectPolicy: config.canonicalRedirectPolicy,
     ...(channelId ? { channelId } : {}),
     requiredEnvironment: [
-      { name: "OMINITY_API_KEY", value: config.apiKey, message: "Required for every Ominity request." },
-      { name: "OMINITY_AUTH_CLIENT_ID", value: config.authClientId, message: "Required for sign-in." },
-      { name: "OMINITY_AUTH_CLIENT_SECRET", value: config.authClientSecret, message: "Required for sign-in." },
-      { name: "OMINITY_AUTH_SESSION_SECRET", value: config.authSessionSecret, message: "Signs the session cookie." },
+      { name: "OMINITY_URL", value: config.url, message: "The Ominity installation." },
+      { name: "OMINITY_PUBLISHABLE_KEY", value: config.publishableKey, message: "Required for every Ominity request." },
+      { name: "OMINITY_STOREFRONT_CLIENT_ID", value: config.storefrontClientId, message: "Required for sign-in." },
+      { name: "OMINITY_SESSION_SECRET", value: config.sessionSecret, message: "Encrypts the session cookie." },
     ],
   });
 
@@ -44,6 +44,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     <html lang={channel?.defaultLocale ?? "en"} suppressHydrationWarning>
       <body className="min-h-screen bg-background text-foreground antialiased">
         <Providers
+          ominity={ominityPublicConfig}
           devToolEnabled={config.devTool}
           devToolSnapshot={{ ...devToolSnapshot, ...(channel ? { channel } : {}) }}
           trackingEnabled={config.trackingEnabled}

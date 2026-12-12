@@ -57,7 +57,6 @@ export function FormBlockClient({ form, locale, title, description }: FormBlockC
 
         <FormRenderer
           form={form}
-          submitUrl="/api/forms/submit"
           locale={locale}
           messages={dictionary.forms}
           styled
