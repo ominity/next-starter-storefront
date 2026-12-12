@@ -21,9 +21,9 @@ export function CommercePaymentPage({ paths, orderId }: CommercePaymentPageProps
   const checkout = useCheckout();
   const [order, setOrder] = useState<Order | null>(null);
   const [payments, setPayments] = useState<ReadonlyArray<Payment>>([]);
-  const [methodId, setMethodId] = useState<string | null>(null);
+  const [methodId, setMethodId] = useState<number | null>(null);
   const [issuers, setIssuers] = useState<ReadonlyArray<PaymentIssuer>>([]);
-  const [issuerId, setIssuerId] = useState<string | null>(null);
+  const [issuerId, setIssuerId] = useState<number | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const { getOrder, listPayments } = checkout;
 
@@ -54,7 +54,7 @@ export function CommercePaymentPage({ paths, orderId }: CommercePaymentPageProps
 
   const paid = payments.some((payment) => payment.status === "paid");
 
-  const chooseMethod = async (id: string) => {
+  const chooseMethod = async (id: number) => {
     setMethodId(id);
     setIssuerId(null);
     setIssuers(await checkout.issuers(id).catch(() => []));
@@ -98,10 +98,10 @@ export function CommercePaymentPage({ paths, orderId }: CommercePaymentPageProps
                 ))}
               </div>
               {issuers.length > 0 && (
-                <Select value={issuerId ?? ""} onValueChange={(next) => setIssuerId(next)}>
+                <Select value={issuerId === null ? "" : String(issuerId)} onValueChange={(next) => setIssuerId(Number(next))}>
                   <SelectTrigger aria-label="Bank"><SelectValue placeholder="Choose your bank" /></SelectTrigger>
                   <SelectContent>
-                    {issuers.map((issuer) => <SelectItem key={issuer.id} value={issuer.id}>{issuer.name}</SelectItem>)}
+                    {issuers.map((issuer) => <SelectItem key={issuer.id} value={String(issuer.id)}>{issuer.name}</SelectItem>)}
                   </SelectContent>
                 </Select>
               )}

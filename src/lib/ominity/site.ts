@@ -55,14 +55,18 @@ export const getDevToolHttpClient = site.getDevToolHttpClient;
 export const resolveRequestSdkLanguage = site.resolveRequestSdkLanguage;
 export const resolveRequestCountry = site.resolveRequestCountry;
 
-/** The route of an entity for a language (its `routes` list), or the first one when it has none for it. */
-export function routeFor<T extends { readonly locale: string }>(routes: ReadonlyArray<T> | undefined, locale: string): T | undefined {
+/**
+ * The route of an entity for a language (its `routes`, keyed by language code), or the first one when it has none for
+ * it.
+ */
+export function routeFor<T extends { readonly locale: string }>(routes: Readonly<Record<string, T>> | undefined, locale: string): T | undefined {
+  const list = Object.values(routes ?? {});
   const language = parseLocaleCode(normalizeLocaleCode(locale)).language;
-  return routes?.find((route) => parseLocaleCode(normalizeLocaleCode(route.locale)).language === language) ?? routes?.[0];
+  return list.find((route) => parseLocaleCode(normalizeLocaleCode(route.locale)).language === language) ?? list[0];
 }
 
 /** The localized URL of anything with SDK `routes`, such as a `Product` or `Category`; null when it has no route. */
-export function linkTo(entity: { readonly routes?: ReadonlyArray<RouteRef> | undefined }, locale: string): string | null {
+export function linkTo(entity: { readonly routes?: Readonly<Record<string, RouteRef>> | undefined }, locale: string): string | null {
   const route = routeFor(entity.routes, locale);
   try {
     return route ? cmsLinkResolver.resolve(route as CmsRouteObject, { locale }).href : null;

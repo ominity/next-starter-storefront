@@ -29,7 +29,7 @@ function roleOf(entry: Entry): { readonly id: number | null; readonly name: stri
 }
 
 function memberName(member: Entry): string {
-  return [text(member, "firstName"), text(member, "lastName")].filter(Boolean).join(" ") || text(member, "email") || `User ${String(member.id)}`;
+  return [text(member, "firstName"), text(member, "lastName")].filter(Boolean).join(" ") || text(member, "email") || `User ${String(member.userId)}`;
 }
 
 function errorMessage(error: unknown, fallback: string): string {
@@ -84,7 +84,7 @@ export function CustomerAccountTeam({ invitationPath }: CustomerAccountTeamProps
             const canManage = team.canManage && !isOwner;
             const label = text(member, "email") || memberName(member);
             return (
-              <div key={member.id} className="flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-center">
+              <div key={member.userId} className="flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-center">
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">
                     {memberName(member)}
@@ -99,7 +99,7 @@ export function CustomerAccountTeam({ invitationPath }: CustomerAccountTeamProps
                   disabled={!canManage || team.pending}
                   onValueChange={(next) => {
                     setMessage(null);
-                    void team.updateMemberRole({ userId: member.id, roleId: Number(next) })
+                    void team.updateMemberRole({ userId: member.userId, roleId: Number(next) })
                       .catch((error: unknown) => setMessage(errorMessage(error, "Could not change the role.")));
                   }}
                 >
@@ -120,7 +120,7 @@ export function CustomerAccountTeam({ invitationPath }: CustomerAccountTeamProps
                     onClick={() => {
                       if (!window.confirm(`Remove ${label} from this account?`)) return;
                       setMessage(null);
-                      void team.removeMember(member.id)
+                      void team.removeMember(member.userId)
                         .catch((error: unknown) => setMessage(errorMessage(error, "Could not remove the member.")));
                     }}
                   >

@@ -87,13 +87,14 @@ export function matchRoute(segments: ReadonlyArray<string>, locale: string): Rou
 export function productPath(
   product: {
     readonly sku: string | null;
-    readonly routes?: ReadonlyArray<{ readonly locale: string; readonly parameters: Readonly<Record<string, unknown>> }> | undefined;
+    /** The product's route per language code. */
+    readonly routes?: Readonly<Record<string, { readonly locale: string; readonly parameters: Readonly<Record<string, unknown>> }>> | undefined;
   },
   locale: string,
   routing: CmsRoutingConfig,
 ): string | null {
   const language = parseLocaleCode(normalizeLocaleCode(locale)).language;
-  const routes = product.routes ?? [];
+  const routes = Object.values(product.routes ?? {});
   const route = routes.find((entry) => parseLocaleCode(normalizeLocaleCode(entry.locale)).language === language) ?? routes[0];
   const slug = route?.parameters.slug;
   return typeof slug === "string" && slug && product.sku ? routePath("product", locale, routing, { sku: product.sku, slug }) : null;

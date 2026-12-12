@@ -1,6 +1,6 @@
 "use client";
 
-import type { RecoveryCodes } from "@ominity/api-typescript/channel";
+import type { RecoveryCode } from "@ominity/api-typescript/channel";
 import { useSignIns, useUser } from "@ominity/next/react";
 import { useState, type FormEvent } from "react";
 
@@ -25,7 +25,7 @@ export function AccountSecurity() {
   const [setupMethod, setSetupMethod] = useState<string | null>(null);
   /** The method being turned off, or "recovery" for new recovery codes, while the user confirms it. */
   const [confirming, setConfirming] = useState<string | null>(null);
-  const [recoveryCodes, setRecoveryCodes] = useState<RecoveryCodes | null>(null);
+  const [recoveryCodes, setRecoveryCodes] = useState<ReadonlyArray<RecoveryCode> | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const user = profile.user;
   if (!user) return null;
@@ -74,10 +74,10 @@ export function AccountSecurity() {
       <Card>
         <CardHeader><CardTitle>Two-factor authentication</CardTitle><CardDescription>{user.isMfaEnabled ? "On" : "Off"} for this account.</CardDescription></CardHeader>
         <CardContent className="space-y-3">
-          {/* Ominity lists the methods the channel offers, each with `enabled` for this user. */}
+          {/* Ominity lists the methods the account has and the ones it can add, each with `isEnabled`. */}
           {profile.mfaLoading && profile.mfaMethods.length === 0 && <p className="text-sm text-muted-foreground">Loading…</p>}
           {!profile.mfaLoading && profile.mfaMethods.length === 0 && <p className="text-sm text-muted-foreground">No two-factor methods are available yet.</p>}
-          {profile.mfaMethods.map(({ method, enabled }) => (
+          {profile.mfaMethods.map(({ method, isEnabled: enabled }) => (
             <div key={method} className="flex items-center justify-between rounded-lg border p-3 text-sm">
               <span className="font-medium">{label(method)}</span>
               {enabled
@@ -104,10 +104,10 @@ export function AccountSecurity() {
               </div>
             </div>
           )}
-          {recoveryCodes?.codes && (
+          {recoveryCodes && recoveryCodes.length > 0 && (
             <div className="space-y-1 rounded-lg border p-3">
               <p className="text-xs text-muted-foreground">Save these now: they are shown only once and each works one time.</p>
-              <p className="font-mono text-xs">{recoveryCodes.codes.join("  ")}</p>
+              <p className="font-mono text-xs">{recoveryCodes.map((entry) => entry.code).join("  ")}</p>
             </div>
           )}
           {message && <p className="text-sm text-muted-foreground">{message}</p>}

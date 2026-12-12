@@ -84,10 +84,10 @@ export function CustomerInvitationPage({ token, paths }: CustomerInvitationPageP
   return (
     <Card className="mx-auto max-w-xl">
       <CardHeader>
-        <CardTitle className="text-2xl">Join {invitation.customer?.name ?? "a customer account"}</CardTitle>
+        <CardTitle className="text-2xl">Join {invitation._embedded.customer.name ?? "a customer account"}</CardTitle>
         <CardDescription>
-          {invitation.inviter?.name ? `${invitation.inviter.name} invited you` : "You were invited"}
-          {invitation.role?.name ? ` as ${invitation.role.name}` : ""}
+          {invitation._embedded.invitedBy?.name ? `${invitation._embedded.invitedBy.name} invited you` : "You were invited"}
+          {invitation.makesOwner ? " as the owner" : invitation._embedded.role?.name ? ` as ${invitation._embedded.role.name}` : ""}
           {invitedEmail ? ` using ${invitedEmail}` : ""}.
         </CardDescription>
       </CardHeader>

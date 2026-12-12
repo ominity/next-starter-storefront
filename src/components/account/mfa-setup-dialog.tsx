@@ -1,6 +1,6 @@
 "use client";
 
-import type { MfaSetup } from "@ominity/api-typescript/channel";
+import type { MfaMethod } from "@ominity/api-typescript/channel";
 import type { useUser } from "@ominity/next/react";
 import Image from "next/image";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -102,7 +102,9 @@ function MfaSetup({ method, profile, onStarted, onCompleted }: {
 }) {
   const steps = stepsOf(method);
   const [step, setStep] = useState<Step>(steps[0] ?? "verify");
-  const [setup, setSetup] = useState<MfaSetup | null>(null);
+  const [setup, setSetup] = useState<MfaMethod | null>(null);
+  /** The authenticator's QR code and setup key. */
+  const details = setup?.details ?? null;
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
   const [showSecret, setShowSecret] = useState(false);
@@ -236,17 +238,17 @@ function MfaSetup({ method, profile, onStarted, onCompleted }: {
       {step === "scan" && (
         <div className="space-y-5">
           <div className="flex flex-col items-center gap-3">
-            {setup?.qrCode ? (
-              <Image src={setup.qrCode} alt="QR code for your authenticator app" width={200} height={200} unoptimized className="rounded-md border bg-white p-2" />
+            {details?.qrCode ? (
+              <Image src={details.qrCode} alt="QR code for your authenticator app" width={200} height={200} unoptimized className="rounded-md border bg-white p-2" />
             ) : (
               <div className="h-[200px] w-[200px] animate-pulse rounded-md bg-muted" />
             )}
-            {setup?.secret && (showSecret ? (
+            {details?.secret && (showSecret ? (
               <div className="flex w-full flex-col gap-1">
                 <p className="text-xs text-muted-foreground">Enter this key in your app instead:</p>
                 <div className="flex items-center gap-2 rounded-md border bg-muted/40 px-3 py-2">
-                  <code className="flex-1 break-all text-xs">{setup.secret}</code>
-                  <Button type="button" size="sm" variant="ghost" onClick={() => { void copySecret(setup.secret ?? ""); }}>
+                  <code className="flex-1 break-all text-xs">{details.secret}</code>
+                  <Button type="button" size="sm" variant="ghost" onClick={() => { void copySecret(details.secret ?? ""); }}>
                     {copied ? "Copied" : "Copy"}
                   </Button>
                 </div>
