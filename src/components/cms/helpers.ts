@@ -36,7 +36,7 @@ export const isOminityForm = (value: unknown): value is OminityForm => {
     return false;
   }
 
-  if (!form._embedded || !Array.isArray(form._embedded.form_fields)) {
+  if (!form._embedded || !Array.isArray(form._embedded.formFields)) {
     return false;
   }
 
