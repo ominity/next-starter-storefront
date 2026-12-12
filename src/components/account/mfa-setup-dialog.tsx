@@ -1,6 +1,6 @@
 "use client";
 
-import type { UserMfaMethod } from "@ominity/api-typescript/models/identity/user-mfa-method";
+import type { MfaSetup } from "@ominity/api-typescript/channel";
 import type { useUser } from "@ominity/next/react";
 import Image from "next/image";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -102,7 +102,7 @@ function MfaSetup({ method, profile, onStarted, onCompleted }: {
 }) {
   const steps = stepsOf(method);
   const [step, setStep] = useState<Step>(steps[0] ?? "verify");
-  const [setup, setSetup] = useState<UserMfaMethod | null>(null);
+  const [setup, setSetup] = useState<MfaSetup | null>(null);
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
   const [showSecret, setShowSecret] = useState(false);
@@ -134,11 +134,9 @@ function MfaSetup({ method, profile, onStarted, onCompleted }: {
     onStarted();
     void (async () => {
       try {
+        // Starting email or SMS sends the first code.
         setSetup(await profile.enableMfa(method));
-        if (sendsCodes) {
-          await profile.sendMfaCode(method);
-          resend.restart();
-        }
+        if (sendsCodes) resend.restart();
       } catch (caught) {
         setError(message(caught, "This method could not be set up."));
       } finally {
@@ -160,7 +158,6 @@ function MfaSetup({ method, profile, onStarted, onCompleted }: {
     void run(async () => {
       onStarted();
       setSetup(await profile.enableMfa(method, { phone: normalizedPhone }));
-      await profile.sendMfaCode(method);
       resend.restart();
       setCode("");
       setStep("verify");
@@ -239,20 +236,17 @@ function MfaSetup({ method, profile, onStarted, onCompleted }: {
       {step === "scan" && (
         <div className="space-y-5">
           <div className="flex flex-col items-center gap-3">
-            {setup?.details?.qrCode ? (
-              <Image src={setup.details.qrCode} alt="QR code for your authenticator app" width={200} height={200} unoptimized className="rounded-md border bg-white p-2" />
+            {setup?.qrCode ? (
+              <Image src={setup.qrCode} alt="QR code for your authenticator app" width={200} height={200} unoptimized className="rounded-md border bg-white p-2" />
             ) : (
               <div className="h-[200px] w-[200px] animate-pulse rounded-md bg-muted" />
             )}
-            {setup?.details?.uri && (
-              <a href={setup.details.uri} className="text-sm font-medium text-primary hover:underline sm:hidden">Open in authenticator app</a>
-            )}
-            {setup?.details?.secret && (showSecret ? (
+            {setup?.secret && (showSecret ? (
               <div className="flex w-full flex-col gap-1">
                 <p className="text-xs text-muted-foreground">Enter this key in your app instead:</p>
                 <div className="flex items-center gap-2 rounded-md border bg-muted/40 px-3 py-2">
-                  <code className="flex-1 break-all text-xs">{setup.details.secret}</code>
-                  <Button type="button" size="sm" variant="ghost" onClick={() => { void copySecret(setup.details?.secret ?? ""); }}>
+                  <code className="flex-1 break-all text-xs">{setup.secret}</code>
+                  <Button type="button" size="sm" variant="ghost" onClick={() => { void copySecret(setup.secret ?? ""); }}>
                     {copied ? "Copied" : "Copy"}
                   </Button>
                 </div>
@@ -280,7 +274,13 @@ function MfaSetup({ method, profile, onStarted, onCompleted }: {
                   type="button"
                   className="text-xs font-medium text-primary underline-offset-4 hover:underline disabled:opacity-50"
                   disabled={busy || !setup}
-                  onClick={() => { void run(async () => { await profile.sendMfaCode(method); resend.restart(); }, "The code could not be sent."); }}
+                  onClick={() => {
+                    // Starting the setup again sends a new code.
+                    void run(async () => {
+                      setSetup(await profile.enableMfa(method, method === "sms" ? { phone: normalizedPhone } : {}));
+                      resend.restart();
+                    }, "The code could not be sent.");
+                  }}
                 >
                   Send a new code
                 </button>

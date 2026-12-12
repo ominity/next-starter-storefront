@@ -9,10 +9,11 @@ import { CustomerAccountTeam } from "./customer-account-team";
 import { Card, CardContent } from "@/components/ui/card";
 
 export interface CustomerAccountDashboardProps {
-  readonly language: string;
+  /** The invitation page's path with a `{token}` placeholder. */
+  readonly invitationPath: string;
 }
 
-export function CustomerAccountDashboard({ language }: CustomerAccountDashboardProps) {
+export function CustomerAccountDashboard({ invitationPath }: CustomerAccountDashboardProps) {
   const accounts = useCustomer();
 
   if (!accounts.ready) {
@@ -70,7 +71,7 @@ export function CustomerAccountDashboard({ language }: CustomerAccountDashboardP
       </div>
 
       <CustomerAccountProfile key={accounts.customerId} />
-      <CustomerAccountTeam language={language} />
+      <CustomerAccountTeam invitationPath={invitationPath} />
       <CustomerAccountResources />
     </section>
   );

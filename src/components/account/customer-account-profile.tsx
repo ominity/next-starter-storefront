@@ -1,7 +1,7 @@
 "use client";
 
+import type { Address } from "@ominity/api-typescript/channel";
 import { useState, type FormEvent } from "react";
-import type { Address } from "@ominity/api-typescript/models";
 import {
   CUSTOMER_PERMISSIONS,
   useAddresses,
@@ -46,11 +46,11 @@ function addressDraft(address: Address): AddressDraft {
     firstName: address.firstName ?? "",
     lastName: address.lastName ?? "",
     street: address.street,
-    number: address.number,
-    additional: address.additional,
+    number: address.number ?? "",
+    additional: address.additional ?? "",
     postalCode: address.postalCode,
     city: address.city,
-    region: address.region,
+    region: address.region ?? "",
     country: address.country,
   };
 }
@@ -59,7 +59,7 @@ export function CustomerAccountProfile() {
   const accounts = useCustomer();
   const sdk = useOminitySdk();
   const customer = useOminityCustomerSdkQuery(
-    (client, { customerId, signal }) => client.commerce.customers.get({ id: customerId }, { signal }),
+    (client, { customerId, signal }) => client.commerce.customers.get(customerId, undefined, { signal }),
     { permission: CUSTOMER_PERMISSIONS.customerView },
   );
   const book = useAddresses();
@@ -75,14 +75,11 @@ export function CustomerAccountProfile() {
     setProfileSaving(true);
     setMessage(null);
     try {
-      await sdk.commerce.customers.update({
-        id: accounts.customerId as number,
-        data: {
-          name: value("name") || null,
-          email: value("email").toLowerCase() || null,
-          phone: value("phone") || null,
-          companyVat: value("companyVat") || null,
-        },
+      await sdk.commerce.customers.update(accounts.customerId as number, {
+        name: value("name") || null,
+        email: value("email").toLowerCase() || null,
+        phone: value("phone") || null,
+        companyVat: value("companyVat") || null,
       });
       await customer.refresh();
       setMessage("Customer details saved.");

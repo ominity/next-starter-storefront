@@ -1,7 +1,7 @@
 "use client";
 
-import type { UserRecoveryCode } from "@ominity/api-typescript/models/identity/user-recovery-code";
-import { useLoginActivity, useUser } from "@ominity/next/react";
+import type { RecoveryCodes } from "@ominity/api-typescript/channel";
+import { useSignIns, useUser } from "@ominity/next/react";
 import { useState, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-import { MfaProofDialog } from "./mfa-proof-dialog";
 import { MfaSetupDialog } from "./mfa-setup-dialog";
 
 const LABELS: Readonly<Record<string, string>> = { authenticator: "Authenticator app", email: "Email", sms: "SMS" };
@@ -22,11 +21,11 @@ function date(value: string | null | undefined): string {
 /** The signed-in user's profile, MFA methods, recovery codes and sign-in history. */
 export function AccountSecurity() {
   const profile = useUser();
-  const activity = useLoginActivity({ pageSize: 10 });
+  const activity = useSignIns({ pageSize: 10 });
   const [setupMethod, setSetupMethod] = useState<string | null>(null);
-  /** The method being turned off, or "recovery" for new recovery codes, while the proof dialog is open. */
-  const [proofFor, setProofFor] = useState<string | null>(null);
-  const [recoveryCodes, setRecoveryCodes] = useState<ReadonlyArray<UserRecoveryCode> | null>(null);
+  /** The method being turned off, or "recovery" for new recovery codes, while the user confirms it. */
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [recoveryCodes, setRecoveryCodes] = useState<RecoveryCodes | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const user = profile.user;
   if (!user) return null;
@@ -41,12 +40,11 @@ export function AccountSecurity() {
     }
   };
 
-  const enabledMethods = profile.mfaMethods.filter((item) => item.isEnabled).map((item) => item.method);
-
-  /** New codes replace the current ones. With two-factor on, Ominity asks for proof first. */
-  const newRecoveryCodes = () => {
-    if (user.isMfaEnabled) setProofFor("recovery");
-    else void attempt(async () => setRecoveryCodes(await profile.regenerateRecoveryCodes()));
+  /** Runs what the user just confirmed: new recovery codes, or turning a method off. */
+  const confirm = (what: string) => {
+    setConfirming(null);
+    if (what === "recovery") void attempt(async () => setRecoveryCodes(await profile.regenerateRecoveryCodes()));
+    else void attempt(() => profile.disableMfa(what), `${label(what)} turned off.`);
   };
 
   const saveProfile = (event: FormEvent<HTMLFormElement>) => {
@@ -55,7 +53,6 @@ export function AccountSecurity() {
     void attempt(() => profile.update({
       firstName: String(form.get("firstName") ?? ""),
       lastName: String(form.get("lastName") ?? ""),
-      email: String(form.get("email") ?? ""),
     }), "Profile saved.");
   };
 
@@ -68,7 +65,7 @@ export function AccountSecurity() {
           <form className="grid gap-3 sm:grid-cols-2" onSubmit={saveProfile}>
             <div className="space-y-1"><Label htmlFor="profile-first">First name</Label><Input id="profile-first" name="firstName" defaultValue={user.firstName ?? ""} /></div>
             <div className="space-y-1"><Label htmlFor="profile-last">Last name</Label><Input id="profile-last" name="lastName" defaultValue={user.lastName ?? ""} /></div>
-            <div className="space-y-1 sm:col-span-2"><Label htmlFor="profile-email">Email</Label><Input id="profile-email" name="email" type="email" defaultValue={user.email ?? ""} /></div>
+            <div className="space-y-1 sm:col-span-2"><Label htmlFor="profile-email">Email</Label><Input id="profile-email" type="email" value={user.email} readOnly disabled /></div>
             <Button type="submit" disabled={profile.pending} className="sm:col-span-2 sm:w-fit">Save profile</Button>
           </form>
         </CardContent>
@@ -77,57 +74,43 @@ export function AccountSecurity() {
       <Card>
         <CardHeader><CardTitle>Two-factor authentication</CardTitle><CardDescription>{user.isMfaEnabled ? "On" : "Off"} for this account.</CardDescription></CardHeader>
         <CardContent className="space-y-3">
-          {/* Ominity lists the methods the channel offers, each with `isEnabled` for this user. */}
+          {/* Ominity lists the methods the channel offers, each with `enabled` for this user. */}
           {profile.mfaLoading && profile.mfaMethods.length === 0 && <p className="text-sm text-muted-foreground">Loading…</p>}
           {!profile.mfaLoading && profile.mfaMethods.length === 0 && <p className="text-sm text-muted-foreground">No two-factor methods are available yet.</p>}
-          {profile.mfaMethods.map(({ method, isEnabled, lastUsedAt }) => (
+          {profile.mfaMethods.map(({ method, enabled }) => (
             <div key={method} className="flex items-center justify-between rounded-lg border p-3 text-sm">
-              <span>
-                <span className="font-medium">{label(method)}</span>
-                {isEnabled && lastUsedAt && <span className="block text-xs text-muted-foreground">Last used {date(lastUsedAt)}</span>}
-              </span>
-              {isEnabled
-                ? <Button size="sm" variant="outline" disabled={profile.pending} onClick={() => { setMessage(null); setProofFor(method); }}>Turn off</Button>
+              <span className="font-medium">{label(method)}</span>
+              {enabled
+                ? <Button size="sm" variant="outline" disabled={profile.pending} onClick={() => { setMessage(null); setConfirming(method); }}>Turn off</Button>
                 : <Button size="sm" disabled={profile.pending} onClick={() => setSetupMethod(method)}>Set up</Button>}
             </div>
           ))}
 
-          <Button size="sm" variant="secondary" disabled={profile.pending} onClick={newRecoveryCodes}>
+          <Button size="sm" variant="secondary" disabled={profile.pending} onClick={() => setConfirming("recovery")}>
             New recovery codes
           </Button>
-          {recoveryCodes && (
+          {confirming && (
+            <div className="space-y-2 rounded-lg border p-3 text-sm">
+              <p>
+                {confirming === "recovery"
+                  ? "New codes replace your current ones."
+                  : `Turn off ${label(confirming)}? You can set it up again later.`}
+              </p>
+              <div className="flex gap-2">
+                <Button size="sm" disabled={profile.pending} onClick={() => confirm(confirming)}>
+                  {confirming === "recovery" ? "Create codes" : "Turn off"}
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => setConfirming(null)}>Cancel</Button>
+              </div>
+            </div>
+          )}
+          {recoveryCodes?.codes && (
             <div className="space-y-1 rounded-lg border p-3">
               <p className="text-xs text-muted-foreground">Save these now: they are shown only once and each works one time.</p>
-              <p className="font-mono text-xs">{recoveryCodes.map((entry) => entry.code).join("  ")}</p>
+              <p className="font-mono text-xs">{recoveryCodes.codes.join("  ")}</p>
             </div>
           )}
           {message && <p className="text-sm text-muted-foreground">{message}</p>}
-          {proofFor === "recovery" && (
-            <MfaProofDialog
-              title="New recovery codes"
-              description="Confirm it's you with a code from one of your methods. The new codes replace your current ones."
-              methods={enabledMethods}
-              confirmLabel="Create codes"
-              profile={profile}
-              onConfirm={async (proof) => { setRecoveryCodes(await profile.regenerateRecoveryCodes(proof)); }}
-              onClose={() => setProofFor(null)}
-            />
-          )}
-          {proofFor && proofFor !== "recovery" && (
-            <MfaProofDialog
-              key={proofFor}
-              title={`Turn off ${label(proofFor)}`}
-              description="Confirm with a current code of this method, or one of your recovery codes."
-              methods={[proofFor]}
-              confirmLabel="Turn off"
-              profile={profile}
-              onConfirm={async (proof) => {
-                await profile.disableMfa(proofFor, "recoveryCode" in proof ? { recoveryCode: proof.recoveryCode } : { code: proof.code });
-                setMessage(`${label(proofFor)} turned off.`);
-              }}
-              onClose={() => setProofFor(null)}
-            />
-          )}
           <MfaSetupDialog
             method={setupMethod}
             profile={profile}
@@ -140,10 +123,10 @@ export function AccountSecurity() {
         <CardHeader><CardTitle>Recent sign-ins</CardTitle></CardHeader>
         <CardContent className="space-y-2">
           {activity.loading && <p className="text-sm text-muted-foreground">Loading…</p>}
-          {activity.items.map((login) => (
-            <div key={login.id} className="flex flex-wrap justify-between gap-2 rounded-md border p-3 text-sm">
-              <span>{[login.browser, login.device].filter(Boolean).join(" on ") || "Unknown device"}</span>
-              <span className="text-muted-foreground">{login.location ?? login.ipAddress} · {date(login.createdAt)}</span>
+          {activity.items.map((signIn, index) => (
+            <div key={`${signIn.createdAt}-${index}`} className="flex flex-wrap justify-between gap-2 rounded-md border p-3 text-sm">
+              <span>{signIn.device || "Unknown device"}{signIn.method ? ` · ${signIn.method}` : ""}</span>
+              <span className="text-muted-foreground">{signIn.location ? `${signIn.location} · ` : ""}{date(signIn.createdAt)}</span>
             </div>
           ))}
           {activity.hasNext && <Button size="sm" variant="outline" onClick={activity.next}>Older</Button>}

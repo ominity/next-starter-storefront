@@ -1,6 +1,6 @@
 "use client";
 
-import type { UserPasskey } from "@ominity/api-typescript/models/identity/user-passkey";
+import type { Passkey as UserPasskey } from "@ominity/api-typescript/channel";
 import { isPasskeySupported, passkeyErrorCode, pathWithReturnTo, useAuth, usePasskeys } from "@ominity/next/react";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";

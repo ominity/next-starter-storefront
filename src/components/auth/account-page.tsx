@@ -10,7 +10,8 @@ import { AccountPasskeys, AccountSecurity, CustomerAccountDashboard } from "@/co
 import { useAuth } from "@ominity/next/react";
 
 export interface AuthAccountPageProps {
-  readonly language: string;
+  /** The invitation page's path with a `{token}` placeholder, for team invitations. */
+  readonly invitationPath: string;
   readonly paths: {
     readonly login: string;
     readonly account: string;
@@ -74,7 +75,7 @@ export function AuthAccountPage(props: AuthAccountPageProps) {
         </CardContent>
       </Card>
 
-      <CustomerAccountDashboard language={props.language} />
+      <CustomerAccountDashboard invitationPath={props.invitationPath} />
 
       <AccountSecurity />
 
