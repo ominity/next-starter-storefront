@@ -1,18 +1,19 @@
 # Forms
 
-This starter integrates `@ominity/next/forms` through the `form_block` CMS component,
-and uses `@ominity/api-module-forms` server-side for optional form ID validation.
+This starter renders Ominity forms with `@ominity/next/forms` through the `form_block` CMS component.
 
 ## Where it lives
 
-- Block component: `src/components/cms/form-block.tsx`
-- Submit route: `/api/forms/submit`, served by `src/app/api/[...ominity]/route.ts`
+- Block component: `src/components/cms/form-block.tsx` (server) and `form-block-client.tsx` (the `FormRenderer`)
+- The form is embedded in the CMS component (`component.fields.form`)
 
 ## Behavior
 
-- Submissions are forwarded to the Ominity Forms API
-- reCAPTCHA is automatically enabled when site key and secret are configured
-- Form IDs can be validated before forwarding (`OMINITY_FORMS_VALIDATE_FORM_ID=true`)
+- Submissions go from the browser straight to the Channel API (`@ominity/api-module-forms`) with the publishable
+  key; `FormRenderer` uses the provider's public client when it gets no `client` or `submitUrl`
+- File fields are uploaded first (`uploadFormFile`: an upload slot, then a PUT to its URL) and submitted by key
+- reCAPTCHA is enabled when it is configured on the form in Ominity; its secret stays in Ominity
+- The honeypot field is checked in the browser
 
 ## shadcn integration
 
@@ -24,17 +25,5 @@ createShadcnFormComponents({ Input, Textarea, Button })
 
 ## Requirements
 
-- `OMINITY_API_KEY` configured
-- optional reCAPTCHA keys configured
-
-## Optional form ID validation
-
-- Set `OMINITY_FORMS_VALIDATE_FORM_ID=true` (default)
-- The API route validates `formId` via `@ominity/api-module-forms`
-- Invalid form IDs return HTTP `400`
-
-## Build note
-
-`@ominity/api-module-forms@1.0.0` is source-dialect based. The starter config already
-handles this by transpiling the package and enabling the source condition in
-`next.config.ts` and `tsconfig.json`.
+- The Forms module enabled in Ominity
+- `OMINITY_PUBLISHABLE_KEY` configured, and the site's domain on the channel

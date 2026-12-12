@@ -20,10 +20,11 @@ Use this file as the first stop for future coding-agent work. The local source s
 - `src/app/layout.tsx`: root layout; renders `Providers` and the `OminityDevTool` bar.
 - `src/app/sitemap.ts`, `src/app/not-found.tsx`.
 - `src/components/providers.tsx`: the single `OminityProvider`.
-- `src/lib/ominity/config.ts`: runtime config parser. The source of truth for env names/defaults.
-- `src/lib/ominity/sdk.ts`: `ominity(locale)`, the cached server SDK with the API key (`server-only`).
-- `src/lib/ominity/auth.ts`: `authConfig` (shared by the API route and the auth pages), `getSocialProviders`, `redirectIfSignedIn` (`server-only`).
-- `src/proxy.ts`: removes the social login result parameters from the URL (`handleOminitySocialLoginRedirect`).
+- `src/lib/ominity/config.ts`: runtime config parser. The source of truth for env names/defaults. Also `ominityConfig` (what `@ominity/next` gets on the server) and `ominityPublicConfig` (installation + publishable key, for the browser).
+- `src/lib/ominity/sdk.ts`: `ominity(locale)`, the server `ChannelClient` (secret key when set, else the publishable key; `server-only`).
+- `src/lib/ominity/auth.ts`: `getSocialProviders` (cached), `redirectIfSignedIn` (`server-only`).
+- `src/proxy.ts`: sends Ominity's preview links (`?ominityPreview=prv_…`) to `/api/draft` (`ominityPreviewRedirect`).
+- `src/lib/hooks/use-cart-products.ts`: the products of the cart's items (cart items carry only `productId`).
 - `src/lib/ominity/site.ts`: `createOminitySiteSupport`, CMS client, channel context and routing, `cmsLinkResolver`, `linkTo`, request language/country resolvers.
 - `src/lib/ominity/routes.ts`: the starter's own pages and their localized paths (`routePath`, `routePaths`, `matchRoute`, `productPath`).
 - `src/lib/ominity/pages.ts`: `resolvePage`, URL → page resolution.
@@ -47,20 +48,22 @@ npm run lint       # eslint .
 npm run typecheck  # tsc --noEmit
 ```
 
-There is no test script currently. CI (`.github/workflows/lint.yml`) runs `npm ci` and `npm run lint`. If adding tests, add the script and document it.
+There is no test script currently. CI (`.github/workflows/lint.yml`) runs `npm ci` and `npm run lint`; it can only install once the `file:` dependencies are replaced by published versions. If adding tests, add the script and document it.
 
 ## Connecting To Ominity
 
-There is no mock mode; every page loads from the Ominity API. A tenant connection requires at least:
+There is no mock mode; every page loads from Ominity's Channel API (`{OMINITY_URL}/api/channel/v1`). A tenant connection requires at least:
 
 ```dotenv
-OMINITY_API_URL=https://tenant.ominity.com/api
-OMINITY_API_KEY=****
+OMINITY_URL=https://tenant.ominity.com
+OMINITY_PUBLISHABLE_KEY=pk_****
 ```
 
-`OMINITY_API_URL` must point at the tenant API, normally `https://<tenant-domain>/api`. The API key should be scoped/linked to the correct Ominity channel. This repo does not parse `OMINITY_CHANNEL_ID`; the current channel is resolved by `@ominity/next` through `/channels/current` using the API key. Sign-in additionally needs `OMINITY_AUTH_CLIENT_ID`, `OMINITY_AUTH_CLIENT_SECRET` and `OMINITY_AUTH_SESSION_SECRET`.
+The publishable key belongs to one channel; that channel (languages, countries, currencies) comes from `GET channel`. It is public: the browser uses it for catalog reads, the cart, checkout, forms and tracking. The site's domain must be one of the channel's domains in Ominity (or an origin the key allows). `OMINITY_SECRET_KEY` (optional) is used for server-side reads only. Sign-in additionally needs `OMINITY_STOREFRONT_CLIENT_ID` (the channel's storefront OAuth client; no secret) and `OMINITY_SESSION_SECRET`.
 
-Never put real API keys, OAuth secrets, session secrets, draft tokens, or credentials in this file or committed env files.
+Until `@ominity/next` 3.0 and `@ominity/api-typescript` / `@ominity/api-module-forms` 2.0 are on npm, `package.json` installs them from the sibling checkouts with `file:` links (`.npmrc`: `install-links=true`, so they are copied, not symlinked). After changing one, build it there and run `npm install` here again.
+
+Never put real secret keys, session secrets, or credentials in this file or committed env files.
 
 ## Licensing And Module Availability
 
@@ -74,13 +77,13 @@ All config is parsed in `src/lib/ominity/config.ts` (see `.env.example`). Boolea
 
 | Variable | Behavior |
 |---|---|
-| `OMINITY_API_URL` | Ominity API base URL. Defaults `https://demo.ominity.com/api`. |
-| `OMINITY_API_KEY` | Server-side API key; identifies the channel. Never expose to browser code. |
-| `NEXT_PUBLIC_SITE_URL` | Public canonical origin. Defaults `http://localhost:3000`. Used for canonical/alternate URLs, sitemap, the origin check of cart/checkout/account requests, social login redirects and invitation URLs. |
-| `OMINITY_AUTH_CLIENT_ID`, `OMINITY_AUTH_CLIENT_SECRET` | OAuth client for the password grant. The secret is server-only. |
-| `OMINITY_AUTH_SCOPE` | Optional OAuth scope. |
-| `OMINITY_AUTH_SESSION_SECRET` | Encrypts the session cookie; at least 32 characters. Generate with `openssl rand -base64 32`. |
-| `OMINITY_CHECKOUT_ALLOW_GUEST` | Defaults `true`. `false` makes the commerce routes refuse orders without a signed-in user (`commerce.guestCheckout`) and the cart/product/checkout pages ask shoppers to sign in. |
+| `OMINITY_URL` | The Ominity installation (also read from `NEXT_PUBLIC_OMINITY_URL`). Defaults `https://demo.ominity.com`. |
+| `OMINITY_PUBLISHABLE_KEY` | The channel's publishable key (`pk_…`, also read from `NEXT_PUBLIC_OMINITY_PUBLISHABLE_KEY`). Public; passed to the browser through `Providers`. |
+| `OMINITY_SECRET_KEY` | Optional secret key (`sk_…`) of the same channel, for server-side reads. Never in client code. |
+| `OMINITY_STOREFRONT_CLIENT_ID` | The channel's storefront OAuth client (public, PKCE). Required for sign-in. |
+| `OMINITY_SESSION_SECRET` | Encrypts the session cookie that holds the tokens; at least 32 characters. Generate with `openssl rand -base64 32`. |
+| `NEXT_PUBLIC_SITE_URL` | Public canonical origin. Defaults `http://localhost:3000`. Used for canonical/alternate URLs, sitemap, the same-origin check of the auth routes, and hosted/social sign-in redirects. |
+| `OMINITY_CHECKOUT_ALLOW_GUEST` | Defaults `true`. `false` makes the cart/product/checkout pages ask shoppers to sign in. Ominity's channel settings decide what the API accepts. |
 | `OMINITY_LOCALE_SEGMENT_STRATEGY` | `none`, `language`, or `country-language`. Defaults `language`. |
 | `OMINITY_CANONICAL_REDIRECT_POLICY` | `if-not-canonical` or `never`. Defaults `if-not-canonical`. |
 | `OMINITY_STRING_LINK_STRATEGY` | `localize-relative` or `passthrough` for string links. Defaults `localize-relative`. |
@@ -89,18 +92,16 @@ All config is parsed in `src/lib/ominity/config.ts` (see `.env.example`). Boolea
 | `OMINITY_HOME_LOCALE_REDIRECT_SKIP_BOTS` | Skips home locale redirects for crawlers. Defaults `true`. |
 | `OMINITY_TRAILING_SLASH` | Routing/canonical setting. Defaults `false`. |
 | `OMINITY_BASE_PATH` | Optional base path. Defaults empty. |
-| `OMINITY_DRAFT_TOKEN` | Secret for `/api/draft?secret=...`; draft mode is off without it. |
-| `OMINITY_TRACKING_ENABLED` | Defaults `false`. Enables visitor tracking in `OminityProvider` and the `/api/events` proxy. |
-| `OMINITY_FORMS_VALIDATE_FORM_ID` | Defaults `true`. Validates submitted form IDs through `@ominity/api-module-forms` before forwarding. |
+| `OMINITY_TRACKING_ENABLED` | Defaults `false`. Enables visitor tracking in `OminityProvider` (sent to the Channel API with the publishable key). |
 | `OMINITY_STRICT_COMPONENTS` | Defaults `true`. Missing CMS registry components throw; when `false`, an unknown-block placeholder renders. |
 | `OMINITY_DEBUG_LOGS` | Defaults `false`. Debug logging in site support, the routes and the tracking proxy. Avoid in production. |
 | `OMINITY_DEV_TOOL` | Defaults `true` outside production, `false` in production. Dev tool provider, bar and request log. Disable in production. |
 
-Cookie names and lifetimes (auth session, cart, active customer) use the `@ominity/next` defaults; pass them to `createOminityRouteHandlers` to change them. Not parsed: `OMINITY_CHANNEL_ID`, `OMINITY_DEFAULT_LOCALE`, cookie env vars, revalidation env vars. Do not document or rely on them unless `config.ts` is changed.
+Cookie names and lifetimes (session, cart, active customer, preview) use the `@ominity/next` defaults; pass them to `createOminityRouteHandlers` to change them. Storefront previews need no token here: Ominity's preview link carries a `prv_…` token that `/api/draft` checks with the Channel API. Not parsed: `OMINITY_CHANNEL_ID`, `OMINITY_DEFAULT_LOCALE`, cookie env vars, revalidation env vars. Do not document or rely on them unless `config.ts` is changed.
 
 ## Locale And Routing
 
-Channel languages, countries, currencies, and defaults come from Ominity `/channels/current`.
+Channel languages, countries, currencies, and defaults come from the Channel API (`GET channel`).
 
 `OMINITY_LOCALE_SEGMENT_STRATEGY` controls visible URL shape:
 
@@ -218,55 +219,52 @@ For structured reusable data, inspect or create a Content Type first, then query
 
 ## Data Fetching And Server Boundaries
 
-Keep Ominity API keys and OAuth secrets server-side. Never put `OMINITY_API_KEY`, `OMINITY_AUTH_CLIENT_SECRET`, `OMINITY_AUTH_SESSION_SECRET`, or draft tokens in `NEXT_PUBLIC_*` variables or client components.
+The publishable key and `OMINITY_URL` are public. Never put `OMINITY_SECRET_KEY` or `OMINITY_SESSION_SECRET` in `NEXT_PUBLIC_*` variables or client components.
 
 - **Server components** call `ominity(locale)` from `src/lib/ominity/sdk.ts` (e.g. `ominity(locale).commerce.products.list({ include: "offers", limit: 24 })`) and the CMS helpers from `site.ts` (`getCmsClient`, `getCmsRoutes`, `getRouting`, `getChannel`).
-- **Client components** use `@ominity/next/react`. Anything without a dedicated hook is the SDK itself through `useOminitySdk`, `useOminitySdkQuery`, `useOminitySdkPaginatedQuery`, `useOminityCustomerSdkQuery`, `useOminityCustomerSdkPaginatedQuery` or the mutation hooks. That SDK talks to the `/api/ominity` gateway, which adds the signed-in user's access token server-side and only allows the user's own account and customers. Do not call the Ominity API directly from the browser.
+- **Client components** use `@ominity/next/react`. `useOminityPublicSdk()` is the publishable-key client: it calls the Channel API straight from the browser (catalog, cart, checkout, forms, tracking). `useOminitySdk()` is the signed-in user's client: it calls `/api/ominity/*`, which adds the user's access token from the encrypted session cookie and forwards to `/api/channel/v1/*`; the token never reaches the browser. Anything without a dedicated hook is the SDK itself through `useOminitySdkQuery`, `useOminitySdkPaginatedQuery`, `useOminityCustomerSdkQuery`, `useOminityCustomerSdkPaginatedQuery` or the mutation hooks.
 
-`src/app/api/[...ominity]/route.ts` mounts everything the browser needs with `createOminityRouteHandlers`:
+`src/app/api/[...ominity]/route.ts` mounts what needs the server with `createOminityRouteHandlers`:
 
 | Path | Feature | Starter config |
 |---|---|---|
-| `/api/auth/*` | sign-in, register, MFA, password reset, session, login activity, social login | `auth.socialLoginSuccessPath` / `FailurePath` / `MfaPath`: localized `account` / `login` / `mfa` pages of the default locale |
-| `/api/commerce/*` | cart, checkout, shipping/payment methods, order payments | `commerce: { guestCheckout: config.checkoutAllowGuest, paymentMethodsLimit: 100, resolveCountry }` |
-| `/api/customer-accounts/*` | account context, switching, team, invitations | `resolveInvitationAcceptUrl` builds the localized `invitation` URL |
-| `/api/ominity/*` | the browser SDK gateway | defaults |
-| `/api/events` | tracking proxy | `tracking: { enabled: config.trackingEnabled, debug }` |
-| `/api/forms/submit` | CMS form submissions | `forms: { formsValidateFormId }` |
-| `/api/draft` | draft mode | `draftToken` |
+| `/api/auth/*` | password, email-code, passkey, social and hosted (PKCE) sign-in, MFA, sign-up, session, sign-out | `auth.afterSignInPath` / `signInPath` / `mfaPath`: the localized `account` / `login` / `mfa` pages in the visitor's language |
+| `/api/ominity/*` | the signed-in user's proxy to the Channel API | defaults |
+| `/api/draft` | storefront previews (`?ominityPreview=prv_…`) | defaults |
 | `/api/dev-tool/requests` | dev tool request log | `devTool: config.devTool` |
 
-Set a feature to `false` there to switch it off; its paths then answer 404. Request language and country come from site support's `resolveRequestSdkLanguage` and `resolveRequestCountry` (headers, locale cookie, URL locale, `Accept-Language`, channel defaults).
+A failed hosted or social sign-in comes back on the login page with `?authError=<code>`. Request language comes from site support's `resolveRequestSdkLanguage` (headers, locale cookie, URL locale, `Accept-Language`, channel defaults).
 
 ## Providers And Hooks
 
-`src/components/providers.tsx` renders one `OminityProvider` from `@ominity/next/react` with `devTool`, `tracking` (with `channel_id` metadata) and `customerAccounts={{ teamPageSize: 100 }}`. It composes the browser SDK, auth state, customer accounts, cart, wishlist, tracking and the dev tool provider.
+`src/components/providers.tsx` renders one `OminityProvider` from `@ominity/next/react` with `config` (installation + publishable key, from `ominityPublicConfig`), `devTool` and `tracking` (with `channel_id` metadata). It composes the browser SDK clients, auth state, customer accounts, cart, wishlist, tracking and the dev tool provider.
 
 | Hook | Used in |
 |---|---|
 | `useAuth` | `src/components/auth/*`, cart/checkout/product pages |
-| `useUser`, `useLoginActivity` | `account/account-security.tsx` |
-| `useCustomer`, `useAddresses`, `useOrders`, `useInvoices`, `useSubscriptions` | `account/*`, checkout address book |
-| `useOminityCustomerAccounts` (team, invitations) | `account/customer-account-team.tsx`, `account/customer-invitation-page.tsx` |
+| `useUser`, `useSignIns` | `account/account-security.tsx`, `account/mfa-setup-dialog.tsx` |
+| `useCustomer`, `useAddresses`, `useOrders`, `useInvoices`, `useSubscriptions`, `usePayments`, `useMandates` | `account/*`, checkout address book |
+| `useCustomerTeam` | `account/customer-account-team.tsx` |
+| `useOminityCustomerAccounts` (invitations) | `account/customer-invitation-page.tsx` |
 | `useCart`, `useWishlist`, `useCheckout` | `commerce/*`, `site/cart-drawer.tsx`, `site/site-header-client.tsx` |
 
 Every value they return is an SDK type; there are no local wrapper types. `CUSTOMER_PERMISSIONS` and `useCustomer().can(...)` shape the UI only.
 
 ## Auth
 
-Pages (`src/components/auth`): login (password, a code by email, passkeys, social), register (password or a code by email), MFA, `verify` (the emailed 6-digit code), forgot/reset password, account (with passkeys and MFA settings). A password sign-in of a user with MFA returns `mfa_required` and continues to the `mfa` page; social sign-ins of MFA users are redirected there by the route. Until the second factor is verified, the session is pending and the server treats the browser as signed out. A password sign-up, or a sign-in of an account that hasn't confirmed its email, returns `verification_required` and continues to `verify`. `returnTo` is passed along and only followed through `safeReturnTo`. Signed-in visitors are sent away from the auth pages on the server (`redirectIfSignedIn`). Turning off an MFA method and new recovery codes need proof (`MfaProofDialog`). Passkeys need the site's origin among the channel's domains in Ominity. See `docs/auth.md`.
+Pages (`src/components/auth`): login (password, a code by email, passkeys, social, and a link to the channel's hosted sign-in page), register (password or a code by email), MFA, `verify` (the emailed 6-digit code, or a sign-up verification link with `?token=&email=`), forgot/reset password, account (with passkeys and MFA settings). A password sign-in of a user with MFA returns `mfa_required` and continues to the `mfa` page (methods, or a recovery code); hosted and social sign-ins of MFA users are redirected there by the route. Until the second factor is verified the server treats the browser as signed out. A sign-up, or a sign-in of an account that hasn't confirmed its email, returns `verification_required` and continues to `verify`. Code emails link to `verify` with the code in the fragment (`#email=&code=`); the page fills it in and the user confirms. `returnTo` is passed along and only followed through `safeReturnTo`. Signed-in visitors are sent away from the auth pages on the server (`redirectIfSignedIn`). Passkeys need the site's origin among the channel's domains in Ominity. See `docs/auth.md`.
 
-`OMINITY_AUTH_SESSION_SECRET` must be a strong random value. The browser never receives the OAuth client secret, API key, access token, or refresh token. Auth requests are deliberately not shown in the dev tool request log.
+`OMINITY_SESSION_SECRET` must be a strong random value. The access and refresh tokens live in an encrypted HttpOnly cookie; the browser never receives them. Auth requests are deliberately not shown in the dev tool request log.
 
 ## Customer Accounts
 
-UI examples live in `src/components/account`: switcher, customer profile and addresses, team and roles, invitations, orders, invoices with PDF download, subscriptions (change plan and cancel with quote-then-confirm), payments, mandates, customer groups, and the user's security settings. The active customer is stored in an HttpOnly cookie and validated on the server.
+UI examples live in `src/components/account`: switcher, customer profile and addresses, team and roles, invitations, orders, invoices with PDF download, subscriptions (change plan and cancel with quote-then-confirm), payments, mandates, customer groups, and the user's security settings. The memberships come from `GET account/customers`; the active customer is kept in a cookie and sent with the user's requests, and Ominity checks every request against the membership. Team invitations send `acceptUrl`, the localized `invitation` page with a `{token}` placeholder.
 
 Multi-user customer membership must also be configured on the Ominity channel; the frontend alone is not enough.
 
 ## Commerce
 
-Catalog pages (products, product, category) load through `ominity(locale)` in the page file. Cart, wishlist, checkout (details → address → shipping → review) and payment are client components in `src/components/commerce` on `useCart`, `useWishlist` and `useCheckout`. The cart id lives in an HttpOnly cookie, the order is built from the cart on the server, and only the browser that placed an order (or its signed-in customer) can open it. Wishlist is browser-local. Checkout country choices come from the channel's countries.
+Catalog pages (products, product, category) load through `ominity(locale)` in the page file; prices come from the offers' `terms` (`resolveCommerceProductPrice`). Cart, wishlist, checkout (details → address → shipping → review) and payment are client components in `src/components/commerce` on `useCart`, `useWishlist` and `useCheckout`; they call the Channel API from the browser with the publishable key. The cart is identified by its id and cart token (a first-party cookie); checkout sends one idempotency key per cart, so a retried order is not placed twice. Only the browser that placed an order (or its signed-in customer) can open it. Wishlist is browser-local. Checkout country choices come from the channel's countries.
 
 ## Forms
 
@@ -274,15 +272,15 @@ Forms are optional. The CMS block key is `form_block`, registered to `FormBlock`
 
 - Server block: `src/components/cms/form-block.tsx`.
 - Client renderer: `src/components/cms/form-block-client.tsx`.
-- Submit route: `/api/forms/submit` from the single API route.
+- Submissions go from the browser to the Channel API (`@ominity/api-module-forms`) with the publishable key; files are uploaded first (`uploadFormFile`).
 
-`FormBlock` expects `component.fields.form` to be an embedded Ominity form resource, plus optional `title` and `description` fields. `FormBlockClient` uses `FormRenderer` from `@ominity/next/forms`, `createShadcnFormComponents`, the local UI dictionaries, and `submitUrl="/api/forms/submit"`.
+`FormBlock` expects `component.fields.form` to be an embedded Ominity form resource, plus optional `title` and `description` fields. `FormBlockClient` uses `FormRenderer` from `@ominity/next/forms`, `createShadcnFormComponents` and the local UI dictionaries; without `client` or `submitUrl` the renderer uses the provider's public client.
 
-The Forms module must be enabled on Ominity. `OMINITY_FORMS_VALIDATE_FORM_ID=true` validates form IDs before forwarding. reCAPTCHA public settings are delivered in form field options; backend secrets belong in Ominity, not this frontend.
+The Forms module must be enabled on Ominity. reCAPTCHA public settings are delivered in form field options; backend secrets belong in Ominity, not this frontend.
 
 ## Tracking
 
-Tracking is optional and off by default. With `OMINITY_TRACKING_ENABLED=true`, `OminityProvider` sends events to `/api/events`, which forwards them with the API key.
+Tracking is optional and off by default. With `OMINITY_TRACKING_ENABLED=true`, `OminityProvider` sends events to the Channel API with the publishable key.
 
 The provider tracks page views, one session start per browser tab/session, scroll depth thresholds, outbound clicks, file downloads, native form submissions, and opt-in custom click events via `data-ominity-event`. It adds `auth_state` and the signed-in `userId`; the starter adds `channel_id`.
 
@@ -315,11 +313,11 @@ Disable it in production. It can expose API URLs, channel details, request metad
 
 It is acceptable and often desirable to remove unused starter modules:
 
-- commerce pages/components for content-only sites (`commerce: false`)
-- auth pages/components when no frontend user accounts are needed (`auth: false`)
-- customer-account sections, or customer accounts entirely (`customerAccounts: false`)
+- commerce pages/components for content-only sites
+- auth pages/components when no frontend user accounts are needed (`auth: false` and `proxy: false` in the API route)
+- customer-account sections, or customer accounts entirely
 - example CMS blocks and registry entries
-- forms if Ominity-managed forms are not used (`forms: false`)
+- forms if Ominity-managed forms are not used
 - tracking if the site does not send Ominity visitor events
 
 To remove a page or feature: delete its entries in `src/locales/routes/*.json`, its view in `src/app/[[...path]]/_views`, its components, and switch its routes off in `src/app/api/[...ominity]/route.ts`.
@@ -335,12 +333,12 @@ Before removing:
 ## Security Rules
 
 - Never commit `.env` credentials.
-- Never expose `OMINITY_API_KEY`.
-- Never expose OAuth client secrets, refresh tokens, access tokens, session secrets, or draft tokens.
+- Never expose `OMINITY_SECRET_KEY` (the publishable key is public by design).
+- Never expose refresh tokens, access tokens, or the session secret.
 - Never move server secrets into `NEXT_PUBLIC_*`.
 - Avoid logging secrets or dumping authenticated API responses.
 - Disable `OMINITY_DEV_TOOL` and `OMINITY_DEBUG_LOGS` in production.
-- Keep auth, commerce, customer-account, forms, and tracking API calls behind the same-origin API route and the SDK gateway.
+- Calls as the signed-in user go through `/api/ominity` (never put a token in browser code); public calls may go straight to the Channel API with the publishable key.
 - Treat Ominity as the authorization boundary; frontend permission checks only improve UX.
 
 ## Verification Checklist
@@ -352,7 +350,7 @@ Before finishing significant changes:
 3. Verify CMS registry keys against `src/lib/ominity/registry.tsx`.
 4. Verify route behavior in `src/lib/ominity/pages.ts`, `src/locales/routes/*.json` and `src/app/[[...path]]/_views`, for every locale strategy you support.
 5. Verify auth, customer-account, commerce, forms, and tracking boundaries if touched.
-6. Verify `NEXT_PUBLIC_SITE_URL` effects for canonical URLs, metadata, sitemap, the origin check, social redirects, and invitations.
+6. Verify `NEXT_PUBLIC_SITE_URL` effects for canonical URLs, metadata, sitemap, the origin check, and hosted/social sign-in redirects.
 7. Run `npm run lint`.
 8. Run `npm run typecheck`.
 9. Run `npm run build` for routing/metadata/config changes.

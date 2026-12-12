@@ -17,14 +17,12 @@ owns the state, permissions, active-account isolation and API behavior. Everythi
 
 ## Provider and routes
 
-`OminityProvider` in `src/components/providers.tsx` loads the memberships after sign-in and keeps the active one;
-the starter passes `customerAccounts={{ teamPageSize: 100 }}`. `/api/customer-accounts/*` (context, switching,
-team, invitations) and the SDK gateway `/api/ominity/*` are served by `src/app/api/[...ominity]/route.ts`, which also
-builds the localized invitation link with `resolveInvitationAcceptUrl`.
+`OminityProvider` in `src/components/providers.tsx` loads the memberships after sign-in (`GET account/customers`) and
+keeps the active one. Account calls go through the signed-in user's proxy `/api/ominity/*`, served by
+`src/app/api/[...ominity]/route.ts`.
 
-The active customer is stored in an HttpOnly cookie and validated on the server. Switching reloads every
-account-bound hook without showing the previous account's data, and Ominity authorizes every request again with the
-user's access token.
+The active customer is kept in a cookie and sent with the user's requests. Switching reloads every account-bound hook
+without showing the previous account's data, and Ominity authorizes every request again against the membership.
 
 ## The account dashboard
 
@@ -37,11 +35,13 @@ user's access token.
 const orders = useOrders({ pageSize: 10, mode: "append" });
 const invoices = useInvoices({ pageSize: 10, mode: "append" });
 const subscriptions = useSubscriptions({ pageSize: 10, mode: "append" });
+const payments = usePayments({ pageSize: 10, mode: "append" });
+const mandates = useMandates();
 
 // Everything without a dedicated hook is the SDK itself.
-const payments = useOminityCustomerSdkQuery(
-  (sdk, { customerId, signal }) => sdk.commerce.customerPayments.list({ customerId, page: 1, limit: 10, sort: "-createdAt" }, { signal }),
-  { permission: CUSTOMER_PERMISSIONS.paymentsView },
+const groups = useOminityCustomerSdkQuery(
+  (sdk, { customerId, signal }) => sdk.commerce.customers.groups(customerId, { signal }),
+  { permission: CUSTOMER_PERMISSIONS.customerView },
 );
 ```
 
@@ -52,8 +52,8 @@ Invoices download with `invoices.download(invoice)`. Each list has "Show more" (
 Each subscription row follows the API's quote-then-confirm flow, when the member has
 `commerce.subscriptions.manage`:
 
-- **Change plan**: `subscriptions.transitions(id)` lists the plans with their charge; picking one calls
-  `quoteChange(id, offerId)`, and "Confirm" calls `confirmChange(id, quote.id)`.
+- **Change plan**: `subscriptions.options(id)` lists the plans with their charge (`_embedded.transitions`); picking
+  one calls `quoteChange(id, { toOfferId })`, and "Confirm" calls `confirmChange(id, quote.id)`.
 - **Cancel**: `quoteCancellation(id)` shows the end date and any warnings (notice period, minimum term); "Confirm"
   calls `confirmCancellation(id, quote.id)`.
 - A scheduled cancellation can be undone with `revokeCancellation(id)`. An immediate upgrade that still needs payment
@@ -62,7 +62,7 @@ Each subscription row follows the API's quote-then-confirm flow, when the member
 ### Profile and addresses
 
 `CustomerAccountProfile` loads the customer with `useOminityCustomerSdkQuery` and saves it with
-`useOminitySdk().commerce.customers.update(...)`; the address book uses `useAddresses()` (`create`, `update`,
+`useOminitySdk().commerce.customers.update(customerId, data)`; the address book uses `useAddresses()` (`create`, `update`,
 `remove`). The checkout offers the same addresses.
 
 ## Permissions
@@ -75,18 +75,15 @@ The channel controls which roles are assignable. An empty channel role selection
 
 ## Invitations
 
-Inviting a team member always creates an email invitation; Ominity chooses the existing-user or new-account email.
-The link opens the localized `invitation` page (`account/invitations/{token}`).
+The team section (`customer-account-team.tsx`, on `useCustomerTeam`) lists members, their roles and the pending
+invitations. Inviting sends `{ email, roleId, acceptUrl }`: `acceptUrl` is the localized `invitation` page
+(`account/invitations/{token}`) with a `{token}` placeholder, built by the account view.
 
-`CustomerInvitationPage` inspects the token publicly (customer, role, expiry, whether registration is needed), then
-uses `signInAndAcceptInvitation` or `registerAndAcceptInvitation` from `useOminityCustomerAccounts()`. These go
-through the normal `/api/auth/login` and `/api/auth/register` routes; when the user has MFA, the page sends them to
-the MFA step, which returns to the invitation page to accept. When the account still has to confirm its email
-(`requires-verification`), the page sends them to the `verify` code page, which also returns here. Acceptance needs a
-session whose email matches the invitation.
+`CustomerInvitationPage` inspects the token publicly (customer, inviter, role). A user signed in with the invited
+address accepts it with `acceptInvitation(token)`; anyone else signs in or registers first (with `returnTo` back to
+the invitation) and accepts on return.
 
 ## Removing parts
 
 Each section lives in its own file under `src/components/account`; delete the file and its use in
-`customer-account-dashboard.tsx`. To remove customer accounts entirely, pass `customerAccounts: false` to
-`createOminityRouteHandlers`, remove the account switcher from the header, and delete the `invitation` route entry and its view in `_views/account.tsx`.
+`customer-account-dashboard.tsx`. To remove customer accounts entirely, remove the account switcher from the header, and delete the `invitation` route entry and its view in `_views/account.tsx`.

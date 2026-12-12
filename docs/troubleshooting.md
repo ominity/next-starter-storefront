@@ -1,14 +1,20 @@
 # Troubleshooting
 
-## Build fails with missing Ominity env vars
+## Pages fail with 401 or "pk_not_configured"
 
-Set `OMINITY_API_URL` and `OMINITY_API_KEY`; every page loads from the Ominity API.
+Set `OMINITY_URL` and `OMINITY_PUBLISHABLE_KEY`; every page loads from the Channel API. The Dev Tool lists missing
+settings.
+
+## Browser requests fail with a CORS or origin error
+
+The site's origin must be one of the channel's domains in Ominity (or an origin the publishable key allows). The
+browser calls the Channel API directly for the catalog, cart, checkout, forms and tracking.
 
 ## Login/register returns 401 or 500
 
-- verify `OMINITY_AUTH_CLIENT_ID`, `OMINITY_AUTH_CLIENT_SECRET`, `OMINITY_AUTH_SESSION_SECRET`
-- verify OAuth password grant is enabled for the configured client
-- verify API key + channel allow the target language/country context
+- verify `OMINITY_STOREFRONT_CLIENT_ID` (the channel's storefront client) and `OMINITY_SESSION_SECRET`
+- verify the sign-in methods are enabled on the channel
+- a failed hosted or social sign-in comes back on the login page with `?authError=<code>`
 
 ## Pages return 404 unexpectedly
 
@@ -16,16 +22,21 @@ Set `OMINITY_API_URL` and `OMINITY_API_KEY`; every page loads from the Ominity A
 - verify route slugs in CMS data for configured locales
 - check the paths in `src/locales/routes/*.json` for the starter's own pages
 
-## Forms submit returns 500
+## Form submissions fail
 
-- ensure `OMINITY_API_KEY` is set
-- verify API base URL points to Ominity API
-- verify reCAPTCHA secret when enabled
+- verify the Forms module is enabled and the form belongs to the channel
+- verify reCAPTCHA settings on the form in Ominity
 
-## Draft mode endpoint returns 401
+## Previews don't show drafts
 
-Use `/api/draft?secret=<OMINITY_DRAFT_TOKEN>&slug=/some-path`.
+Open the page from Ominity's "Preview" link (`?ominityPreview=prv_…`): `src/proxy.ts` sends it to `/api/draft`,
+which checks the token and turns on draft mode.
 
-## Cart, checkout or account requests return 403 `INVALID_ORIGIN`
+## Sign-in requests return 403 `INVALID_ORIGIN`
 
 `NEXT_PUBLIC_SITE_URL` must match the origin the site is opened on (including the port in development).
+
+## A change in `../ominity-next` doesn't show up
+
+The `file:` dependencies are copied on install (`install-links=true`). Run `pnpm build` in the package, then
+`npm install` here again.

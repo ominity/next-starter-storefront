@@ -20,23 +20,21 @@ Catalog pages load straight from the SDK in their views (`_views/commerce.tsx`),
 const products = await ominity(locale).commerce.products.list({ filter: { category: id }, include: "offers", page, limit: 24 });
 ```
 
-`include: "offers"` returns each product's offers (prices) in the same request. Product URLs are matched by SKU;
+`include: "offers"` returns each product's offers in the same request; the price shown is the default offer's
+`terms.total` (the price for this visitor, in the request's currency), read by `resolveCommerceProductPrice`. Product URLs are matched by SKU;
 a product URL with an outdated slug redirects to the current one.
 
 ## Cart, checkout and payment
 
 The browser side uses `useCart`, `useWishlist` and `useCheckout` from `@ominity/next/react`, provided by the single
-`OminityProvider` in `src/components/providers.tsx`. They talk to `/api/commerce/*`, served by
-`src/app/api/[...ominity]/route.ts`:
+`OminityProvider` in `src/components/providers.tsx`. They call the Channel API straight from the browser with the
+publishable key.
 
-```ts
-commerce: { guestCheckout: config.checkoutAllowGuest, paymentMethodsLimit: 100, resolveCountry: resolveRequestCountry },
-```
-
-The cart id lives in an HttpOnly cookie, the browser can only set the shopper's fields, and the order is built from
-the cart with the API key on the server. Everything the components render is the SDK model (`Cart`, `CartItem` with
-`item.product`, `ShippingMethod`, `PaymentMethod`, `Order`, `Payment`); amounts are formatted with `formatAmount`
-from `src/lib/format.ts`, never recalculated.
+The cart is identified by its id and cart token, kept in a first-party cookie; checkout sends one idempotency key per
+cart, so a retried order is not placed twice, and the order is built from the cart by Ominity. Everything the
+components render is the Channel API type (`Cart`, `CartItem`, `ShippingMethod`, `PaymentMethod`, `Order`,
+`Payment`); amounts are formatted with `formatAmount` from `src/lib/format.ts`, never recalculated. Cart items carry
+only `productId`; `useCartProducts` (`src/lib/hooks/use-cart-products.ts`) loads their titles and SKUs.
 
 - **Product page** (`product-actions.tsx`): `cart.add(product)` and `wishlist.toggle(product)`, plus the
   `product_viewed` event.
@@ -59,10 +57,10 @@ from `src/lib/format.ts`, never recalculated.
      `checkout.shippingRequired` is `false`;
   4. **review**: order notes, then `checkout.placeOrder({ notes })` and on to the payment page with `?order={id}`.
 - **Payment** (`payment-page.tsx`): loads the order with `checkout.getOrder(id)` and `checkout.listPayments(id)`,
-  offers the enabled `checkout.paymentMethods` and their issuers (`checkout.issuers(methodId)`), and starts the
-  payment with `checkout.pay(orderId, { paymentmethodId, issuerId, redirectUrl })`. The shopper is sent to
-  `payment.links.checkout.href`; the provider returns them to the same page, which then shows the payment status.
+  offers `checkout.paymentMethods` and their issuers (`checkout.issuers(methodId)`), and starts the payment with
+  `checkout.pay(orderId, { paymentMethodId, issuerId, redirectUrl })`. The shopper is sent to
+  `payment._links.checkout.href`; the provider returns them to the same page, which then shows the payment status.
   Only the browser that placed the order, or the signed-in customer, can open it.
 
-`OMINITY_CHECKOUT_ALLOW_GUEST=false` makes the cart, product and checkout pages ask shoppers to sign in first, and
-the route (`commerce.guestCheckout` in `src/app/api/[...ominity]/route.ts`) refuses guest orders.
+`OMINITY_CHECKOUT_ALLOW_GUEST=false` makes the cart, product and checkout pages ask shoppers to sign in first. Whether
+Ominity accepts guest orders is the channel's setting.

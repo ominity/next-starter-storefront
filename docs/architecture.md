@@ -5,20 +5,23 @@ The starter keeps as little of its own code as possible: the Ominity TypeScript 
 
 ## Data: the SDK as is
 
-- **Server components** call `ominity(locale)` from `src/lib/ominity/sdk.ts`, a cached `Ominity` client with the API
-  key and the page's language. It is `server-only`.
+- **Server components** call `ominity(locale)` from `src/lib/ominity/sdk.ts`, a `ChannelClient` for the page's
+  language (the secret key when `OMINITY_SECRET_KEY` is set, else the publishable key). It is `server-only`.
 - **Client components** use the hooks from `@ominity/next/react`: `useAuth`, `useUser`, `useCustomer`, `useCart`,
-  `useCheckout`, `useWishlist`, `useOrders`, `useInvoices`, `useSubscriptions`, `useAddresses`, and the SDK itself
-  through `useOminitySdk`, `useOminitySdkQuery`, `useOminityCustomerSdkQuery`, …. The account hooks and the SDK talk
-  to `/api/ominity`, which adds the signed-in user's access token server-side and only allows the user's own account
-  and customers; cart and checkout go through `/api/commerce`. The API key never reaches the browser.
-- Components take and render SDK models (`Product`, `Category`, `Cart`, `Order`, `Paginated<Product>`) as they are.
+  `useCheckout`, `useWishlist`, `useOrders`, `useInvoices`, `useSubscriptions`, `useAddresses`, `useCustomerTeam`, and
+  the SDK itself through `useOminityPublicSdk`, `useOminitySdk`, `useOminitySdkQuery`, `useOminityCustomerSdkQuery`,
+  …. Public reads, the cart, checkout, forms and tracking call the Channel API straight from the browser with the
+  publishable key. The account hooks call `/api/ominity`, which adds the signed-in user's access token from the
+  encrypted session cookie; the tokens never reach the browser.
+- Components take and render the Channel API types (`Product`, `Category`, `Cart`, `Order`, `Page<Product>`) from
+  `@ominity/api-typescript/channel` as they are.
 
 ## Routes
 
 - `src/app/api/[...ominity]/route.ts` exports `createOminityRouteHandlers(config)` from `@ominity/next/routes`. It
-  serves `/api/auth/*`, `/api/commerce/*`, `/api/customer-accounts/*`, `/api/ominity/*`, `/api/events`,
-  `/api/forms/submit`, `/api/draft` and `/api/dev-tool/requests`.
+  serves `/api/auth/*` (sign-in flows and the session), `/api/ominity/*` (the signed-in user's proxy),
+  `/api/draft` (storefront previews) and `/api/dev-tool/requests`.
+- `src/proxy.ts` sends Ominity's preview links (`?ominityPreview=prv_…`) to `/api/draft`.
 - `src/app/[[...path]]/page.tsx` renders every page. `resolvePage` (`src/lib/ominity/pages.ts`):
   1. reads the locale prefix of the configured strategy;
   2. matches the rest against `src/locales/routes/{lang}.json`: fixed pages (cart, login, …), `product` and
