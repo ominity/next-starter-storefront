@@ -8,7 +8,7 @@ Everything is read once in `src/lib/ominity/config.ts`. See `.env.example`.
 |---|---|---|
 | `OMINITY_URL` | The Ominity installation; the Channel API is `{OMINITY_URL}/api/channel/v1` | `https://demo.ominity.com` |
 | `OMINITY_PUBLISHABLE_KEY` | The channel's publishable key (`pk_…`). Public: the browser uses it too | _(empty)_ |
-| `OMINITY_SECRET_KEY` | Optional secret key (`sk_…`) of the same channel, for server-side reads only | _(empty)_ |
+| `OMINITY_SECRET_KEY` | Optional secret key (no prefix) of the same channel, for server-side reads only | _(empty)_ |
 | `NEXT_PUBLIC_SITE_URL` | Canonical site URL; also the origin the auth routes check requests against | `http://localhost:3000` |
 
 `GET channel` is the source of truth for the channel's languages, countries, currencies and defaults. The site's

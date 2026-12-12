@@ -79,7 +79,7 @@ All config is parsed in `src/lib/ominity/config.ts` (see `.env.example`). Boolea
 |---|---|
 | `OMINITY_URL` | The Ominity installation (also read from `NEXT_PUBLIC_OMINITY_URL`). Defaults `https://demo.ominity.com`. |
 | `OMINITY_PUBLISHABLE_KEY` | The channel's publishable key (`pk_…`, also read from `NEXT_PUBLIC_OMINITY_PUBLISHABLE_KEY`). Public; passed to the browser through `Providers`. |
-| `OMINITY_SECRET_KEY` | Optional secret key (`sk_…`) of the same channel, for server-side reads. Never in client code. |
+| `OMINITY_SECRET_KEY` | Optional secret key (no prefix) of the same channel, for server-side reads. Never in client code. |
 | `OMINITY_STOREFRONT_CLIENT_ID` | The channel's storefront OAuth client (public, PKCE). Required for sign-in. |
 | `OMINITY_SESSION_SECRET` | Encrypts the session cookie that holds the tokens; at least 32 characters. Generate with `openssl rand -base64 32`. |
 | `NEXT_PUBLIC_SITE_URL` | Public canonical origin. Defaults `http://localhost:3000`. Used for canonical/alternate URLs, sitemap, the same-origin check of the auth routes, and hosted/social sign-in redirects. |

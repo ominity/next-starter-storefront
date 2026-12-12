@@ -31,7 +31,7 @@ export const config = {
   url: (text(env.OMINITY_URL) ?? text(env.NEXT_PUBLIC_OMINITY_URL) ?? "https://demo.ominity.com").replace(/\/+$/, ""),
   /** The channel's publishable key (`pk_…`): public, also used by the browser. */
   publishableKey: text(env.OMINITY_PUBLISHABLE_KEY) ?? text(env.NEXT_PUBLIC_OMINITY_PUBLISHABLE_KEY),
-  /** The channel's secret key (`sk_…`), optional: server-side reads only. */
+  /** The channel's secret key (no prefix), optional: server-side reads only. */
   secretKey: text(env.OMINITY_SECRET_KEY),
   /** The channel's storefront OAuth client (public, no secret). */
   storefrontClientId: text(env.OMINITY_STOREFRONT_CLIENT_ID),
