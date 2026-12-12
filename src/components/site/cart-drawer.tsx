@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/drawer";
 import { cn } from "@/lib/utils";
 import { formatAmount } from "@/lib/format";
+import { useCartProducts } from "@/lib/hooks/use-cart-products";
 
 export interface CartDrawerProps {
   readonly cartPath: string;
@@ -31,6 +32,7 @@ export interface CartDrawerProps {
 
 export function CartDrawer(props: CartDrawerProps) {
   const cart = useCart();
+  const products = useCartProducts();
   const [open, setOpen] = useState(false);
 
   return (
@@ -68,7 +70,7 @@ export function CartDrawer(props: CartDrawerProps) {
                 <div key={item.id} className="rounded border p-3">
                   <div className="flex items-start justify-between gap-3">
                     <div className="space-y-1">
-                      <p className="text-sm font-medium">{item.product?.title ?? `Product ${item.productId}`}</p>
+                      <p className="text-sm font-medium">{products.get(item.productId)?.title ?? `Product ${item.productId}`}</p>
                       <p className="text-xs text-muted-foreground">
                         Qty {item.quantity} · {formatAmount(item.totalAmount)}
                       </p>

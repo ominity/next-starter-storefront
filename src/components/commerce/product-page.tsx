@@ -1,8 +1,8 @@
-import type { Product } from "@ominity/api-typescript/models";
+import type { Product } from "@ominity/api-typescript/channel";
 import Image from "next/image";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatPrice } from "@/lib/format";
+import { formatPrice, imageUrl } from "@/lib/format";
 import type { RoutePaths } from "@/lib/ominity/routes";
 
 import { CommerceProductActions } from "./product-actions";
@@ -26,9 +26,9 @@ export function CommerceProductPage({ product, canonicalPath, paths, guestChecko
           {product.shortDescription && <CardDescription>{product.shortDescription}</CardDescription>}
         </CardHeader>
         <CardContent className="space-y-4">
-          {product.coverImage && (
+          {imageUrl(product.coverImage) && (
             <Image
-              src={product.coverImage}
+              src={imageUrl(product.coverImage) as string}
               alt={product.title}
               width={1280}
               height={720}

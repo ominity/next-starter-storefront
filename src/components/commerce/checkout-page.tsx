@@ -1,6 +1,6 @@
 "use client";
 
-import type { Address, Cart } from "@ominity/api-typescript/models";
+import type { Cart, PostalAddress } from "@ominity/api-typescript/channel";
 import { commerceMoneyValue, emitCommerceEvent } from "@ominity/next/commerce";
 import { useAddresses, useAuth, useCheckout } from "@ominity/next/react";
 import type { Route } from "next";
@@ -17,14 +17,26 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { formatAmount } from "@/lib/format";
 
+import { useCartProducts } from "@/lib/hooks/use-cart-products";
+
 import { CartSummary } from "./cart-summary";
 
-type AddressDraft = Omit<Address, "resource" | "id" | "customerId" | "updatedAt" | "createdAt" | "links">;
+interface AddressDraft {
+  firstName: string;
+  lastName: string;
+  street: string;
+  number: string;
+  additional: string;
+  postalCode: string;
+  city: string;
+  region: string;
+  country: string;
+}
 type Step = "details" | "address" | "shipping" | "review";
 
 const REQUIRED: ReadonlyArray<keyof AddressDraft> = ["firstName", "lastName", "street", "number", "postalCode", "city", "country"];
 
-function draft(address: Partial<Address> | undefined, country: string): AddressDraft {
+function draft(address: Partial<PostalAddress> | undefined, country: string): AddressDraft {
   return {
     firstName: address?.firstName ?? "",
     lastName: address?.lastName ?? "",
@@ -121,6 +133,7 @@ function CheckoutSteps({ countries, defaultCountry, paths, cart }: CommerceCheck
   const router = useRouter();
   const auth = useAuth();
   const checkout = useCheckout();
+  const products = useCartProducts();
   const book = useAddresses();
   const country = defaultCountry ?? countries[0] ?? "BE";
   const [step, setStep] = useState<Step>("details");
@@ -284,7 +297,7 @@ function CheckoutSteps({ countries, defaultCountry, paths, cart }: CommerceCheck
         <CardContent className="space-y-3">
           {checkout.items.map((item) => (
             <div key={item.id} className="flex items-center justify-between text-sm">
-              <span>{item.product?.title ?? `Product ${item.productId}`} × {item.quantity}</span>
+              <span>{products.get(item.productId)?.title ?? `Product ${item.productId}`} × {item.quantity}</span>
               <span>{formatAmount(item.totalAmount)}</span>
             </div>
           ))}

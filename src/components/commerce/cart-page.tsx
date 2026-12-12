@@ -12,6 +12,7 @@ import { formatAmount } from "@/lib/format";
 
 import { CartError } from "./cart-error";
 import { CartSummary } from "./cart-summary";
+import { useCartProducts } from "@/lib/hooks/use-cart-products";
 
 export interface CommerceCartPageProps {
   readonly paths: { readonly home: string; readonly checkout: string; readonly login: string };
@@ -20,6 +21,7 @@ export interface CommerceCartPageProps {
 
 export function CommerceCartPage({ paths, guestCheckout }: CommerceCartPageProps) {
   const cart = useCart();
+  const products = useCartProducts();
   const auth = useAuth();
   const viewed = useRef(false);
 
@@ -61,9 +63,9 @@ export function CommerceCartPage({ paths, guestCheckout }: CommerceCartPageProps
         {cart.items.map((item) => (
           <Card key={item.id}>
             <CardHeader>
-              <CardTitle className="text-lg">{item.product?.title ?? `Product ${item.productId}`}</CardTitle>
+              <CardTitle className="text-lg">{products.get(item.productId)?.title ?? `Product ${item.productId}`}</CardTitle>
               <CardDescription>
-                {item.product?.sku ? `SKU ${item.product.sku} · ` : ""}{formatAmount(item.unitAmount)} each
+                {products.get(item.productId)?.sku ? `SKU ${products.get(item.productId)?.sku} · ` : ""}{formatAmount(item.unitAmount)} each
                 {commerceMoneyValue(item.discountAmount) !== 0 && ` · −${formatAmount(item.discountAmount)} discount`}
               </CardDescription>
             </CardHeader>

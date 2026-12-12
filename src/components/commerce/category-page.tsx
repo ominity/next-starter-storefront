@@ -1,5 +1,7 @@
-import type { Category, Paginated, Product } from "@ominity/api-typescript/models";
+import type { Category, Page, Product } from "@ominity/api-typescript/channel";
 import Image from "next/image";
+
+import { imageUrl } from "@/lib/format";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -7,7 +9,7 @@ import { Pagination, ProductCard } from "./product-card";
 
 export interface CommerceCategoryPageProps {
   readonly category: Category;
-  readonly products: Paginated<Product>;
+  readonly products: Page<Product>;
   readonly locale: string;
   readonly canonicalPath: string;
 }
@@ -20,10 +22,10 @@ export function CommerceCategoryPage({ category, products, locale, canonicalPath
           <CardTitle className="text-3xl">{category.name}</CardTitle>
           {category.description && <CardDescription>{category.description}</CardDescription>}
         </CardHeader>
-        {category.coverImage && (
+        {imageUrl(category.coverImage) && (
           <CardContent>
             <Image
-              src={category.coverImage}
+              src={imageUrl(category.coverImage) as string}
               alt={category.name}
               width={1280}
               height={720}

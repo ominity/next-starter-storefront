@@ -1,7 +1,6 @@
 "use client";
 
-import type { Order, Payment } from "@ominity/api-typescript/models";
-import type { PaymentMethodIssuer } from "@ominity/api-typescript/models/settings/payment-method-issuer";
+import type { Order, Payment, PaymentIssuer } from "@ominity/api-typescript/channel";
 import { useCheckout } from "@ominity/next/react";
 import type { Route } from "next";
 import Link from "next/link";
@@ -22,9 +21,9 @@ export function CommercePaymentPage({ paths, orderId }: CommercePaymentPageProps
   const checkout = useCheckout();
   const [order, setOrder] = useState<Order | null>(null);
   const [payments, setPayments] = useState<ReadonlyArray<Payment>>([]);
-  const [methodId, setMethodId] = useState<number | null>(null);
-  const [issuers, setIssuers] = useState<ReadonlyArray<PaymentMethodIssuer>>([]);
-  const [issuerId, setIssuerId] = useState<number | null>(null);
+  const [methodId, setMethodId] = useState<string | null>(null);
+  const [issuers, setIssuers] = useState<ReadonlyArray<PaymentIssuer>>([]);
+  const [issuerId, setIssuerId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const { getOrder, listPayments } = checkout;
 
@@ -55,7 +54,7 @@ export function CommercePaymentPage({ paths, orderId }: CommercePaymentPageProps
 
   const paid = payments.some((payment) => payment.status === "paid");
 
-  const chooseMethod = async (id: number) => {
+  const chooseMethod = async (id: string) => {
     setMethodId(id);
     setIssuerId(null);
     setIssuers(await checkout.issuers(id).catch(() => []));
@@ -66,11 +65,11 @@ export function CommercePaymentPage({ paths, orderId }: CommercePaymentPageProps
     setMessage(null);
     try {
       const payment = await checkout.pay(order.id, {
-        paymentmethodId: methodId,
+        paymentMethodId: methodId,
         ...(issuerId !== null ? { issuerId } : {}),
         redirectUrl: new URL(`${paths.payment}?order=${order.id}`, window.location.origin).toString(),
       });
-      const checkoutUrl = payment.links?.checkout?.href;
+      const checkoutUrl = payment._links?.checkout?.href;
       if (checkoutUrl) {
         window.location.assign(checkoutUrl);
         return;
@@ -92,17 +91,17 @@ export function CommercePaymentPage({ paths, orderId }: CommercePaymentPageProps
           {!paid && (
             <>
               <div className="grid gap-2 sm:grid-cols-2">
-                {checkout.paymentMethods.filter((method) => method.isEnabled).map((method) => (
+                {checkout.paymentMethods.map((method) => (
                   <Button key={method.id} variant={method.id === methodId ? "default" : "outline"} onClick={() => { void chooseMethod(method.id); }}>
                     {method.label}
                   </Button>
                 ))}
               </div>
               {issuers.length > 0 && (
-                <Select value={issuerId === null ? "" : String(issuerId)} onValueChange={(next) => setIssuerId(Number(next))}>
+                <Select value={issuerId ?? ""} onValueChange={(next) => setIssuerId(next)}>
                   <SelectTrigger aria-label="Bank"><SelectValue placeholder="Choose your bank" /></SelectTrigger>
                   <SelectContent>
-                    {issuers.map((issuer) => <SelectItem key={issuer.id} value={String(issuer.id)}>{issuer.name}</SelectItem>)}
+                    {issuers.map((issuer) => <SelectItem key={issuer.id} value={issuer.id}>{issuer.name}</SelectItem>)}
                   </SelectContent>
                 </Select>
               )}

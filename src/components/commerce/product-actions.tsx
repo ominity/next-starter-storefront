@@ -1,6 +1,6 @@
 "use client";
 
-import type { Product } from "@ominity/api-typescript/models";
+import type { Product } from "@ominity/api-typescript/channel";
 import { commerceMoneyValue, emitCommerceEvent, resolveCommerceProductPrice } from "@ominity/next/commerce";
 import { useAuth, useCart, useWishlist } from "@ominity/next/react";
 import type { Route } from "next";
@@ -28,7 +28,7 @@ export function CommerceProductActions({ product, canonicalPath, paths, guestChe
     const price = resolveCommerceProductPrice({ offers: product.offers ?? [] });
     emitCommerceEvent("product_viewed", {
       productId: String(product.id),
-      sku: product.sku,
+      ...(product.sku ? { sku: product.sku } : {}),
       title: product.title,
       canonicalPath,
       ...(price ? { unitPrice: commerceMoneyValue(price), currency: price.currency } : {}),

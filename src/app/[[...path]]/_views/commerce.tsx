@@ -5,6 +5,7 @@ import { CommercePaymentPage } from "@/components/commerce/payment-page";
 import { CommerceProductPage } from "@/components/commerce/product-page";
 import { CommerceProductsPage, PRODUCT_SORTS, type ProductsQuery } from "@/components/commerce/products-page";
 import { CommerceWishlistPage } from "@/components/commerce/wishlist-page";
+import { imageUrl } from "@/lib/format";
 import { config } from "@/lib/ominity/config";
 import { ominity } from "@/lib/ominity/sdk";
 import { getChannel, getRouting } from "@/lib/ominity/site";
@@ -22,7 +23,7 @@ export const commerceViews = {
     metadata: ({ product, canonicalPath }) => ({
       title: product.title,
       description: product.shortDescription ?? undefined,
-      openGraph: { url: new URL(canonicalPath, config.siteUrl).toString(), ...(product.coverImage ? { images: [product.coverImage] } : {}) },
+      openGraph: { url: new URL(canonicalPath, config.siteUrl).toString(), ...(imageUrl(product.coverImage) ? { images: [imageUrl(product.coverImage) as string] } : {}) },
     }),
     render: ({ page, paths }) => (
       <CommerceProductPage product={page.product} canonicalPath={page.canonicalPath} paths={paths} guestCheckout={config.checkoutAllowGuest} />

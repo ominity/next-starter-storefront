@@ -1,4 +1,4 @@
-import type { Category, Paginated, Product } from "@ominity/api-typescript/models";
+import type { Category, Page, Product } from "@ominity/api-typescript/channel";
 
 import { buttonVariants } from "@/components/ui/button";
 import { FormSelect } from "@/components/ui/form-select";
@@ -23,7 +23,7 @@ export interface ProductsQuery {
 }
 
 export interface CommerceProductsPageProps {
-  readonly products: Paginated<Product>;
+  readonly products: Page<Product>;
   readonly categories: ReadonlyArray<Category>;
   readonly query: ProductsQuery;
   readonly locale: string;

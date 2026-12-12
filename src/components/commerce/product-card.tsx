@@ -1,4 +1,4 @@
-import type { Paginated, Product } from "@ominity/api-typescript/models";
+import type { Page, Product } from "@ominity/api-typescript/channel";
 import type { Route } from "next";
 import Link from "next/link";
 
@@ -24,17 +24,19 @@ export function ProductCard({ product, locale }: { readonly product: Product; re
   );
 }
 
-/** Previous/next links for an SDK `Paginated` result; `href` builds the link for a page number. */
-export function Pagination({ result, href }: { readonly result: Paginated<unknown>; readonly href: (page: number) => string }) {
-  if (result.totalPages <= 1) return null;
+/** Previous/next links for an SDK `Page`; `href` builds the link for a page number. */
+export function Pagination({ result, href }: { readonly result: Page<unknown>; readonly href: (page: number) => string }) {
+  const hasPrevious = result.page > 1;
+  const hasNext = result.hasNextPage();
+  if (!hasPrevious && !hasNext) return null;
 
   return (
     <nav className="flex items-center justify-between text-sm">
-      {result.hasPrevious
+      {hasPrevious
         ? <Link className="font-medium text-primary hover:underline" href={href(result.page - 1) as Route}>Previous</Link>
         : <span />}
-      <span className="text-muted-foreground">Page {result.page} of {result.totalPages}</span>
-      {result.hasNext
+      <span className="text-muted-foreground">Page {result.page}</span>
+      {hasNext
         ? <Link className="font-medium text-primary hover:underline" href={href(result.page + 1) as Route}>Next</Link>
         : <span />}
     </nav>
